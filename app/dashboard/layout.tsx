@@ -126,17 +126,17 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                             {user.photoURL ? (
                                 <img
                                     src={user.photoURL}
-                                    alt={user.displayName}
+                                    alt={user.displayName || undefined}
                                     className="w-10 h-10 rounded-full"
                                 />
                             ) : (
                                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-secondary-500 flex items-center justify-center text-white font-semibold">
-                                    {user.displayName.charAt(0).toUpperCase()}
+                                    {(user.displayName || 'U').charAt(0).toUpperCase()}
                                 </div>
                             )}
                             <div className="flex-1 min-w-0">
-                                <p className="font-medium text-sm truncate">{user.displayName}</p>
-                                <p className="text-xs text-slate-500 truncate">{user.email}</p>
+                                <p className="font-medium text-sm truncate">{user.displayName || 'Usuario'}</p>
+                                <p className="text-xs text-slate-500 truncate">{user.email || ''}</p>
                             </div>
                         </div>
                         <button
