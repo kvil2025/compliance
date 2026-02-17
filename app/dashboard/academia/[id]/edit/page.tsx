@@ -79,8 +79,10 @@ export default function EditTrainingPage() {
                     setMaxParticipants(data.maxParticipants);
                     setStatus(data.status);
 
-                    // Set date and time
-                    const startDateTime = data.startDate.toDate ? data.startDate.toDate() : new Date(data.startDate);
+                    // Set date and time - Handle both Firestore Timestamp and Date types
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    const startDateRaw = data.startDate as any;
+                    const startDateTime = startDateRaw?.toDate ? startDateRaw.toDate() : new Date(startDateRaw);
                     setStartDate(startDateTime.toISOString().split('T')[0]);
                     setStartTime(startDateTime.toTimeString().slice(0, 5));
 
