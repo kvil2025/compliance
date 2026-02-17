@@ -35,7 +35,7 @@ export default function EditTrainingPage() {
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [category, setCategory] = useState<ComplianceCategory>(ComplianceCategory.PENAL);
-    const [type, setType] = useState<TrainingType>(TrainingType.COURSE);
+    const [type, setType] = useState<TrainingType>(TrainingType.INDUCTION);
     const [modality, setModality] = useState<TrainingModality>(TrainingModality.VIRTUAL);
     const [startDate, setStartDate] = useState('');
     const [startTime, setStartTime] = useState('');
@@ -289,11 +289,11 @@ export default function EditTrainingPage() {
                                             className="input-field"
                                             required
                                         >
-                                            <option value={TrainingType.COURSE}>Curso</option>
-                                            <option value={TrainingType.WORKSHOP}>Taller</option>
-                                            <option value={TrainingType.SEMINAR}>Seminario</option>
-                                            <option value={TrainingType.WEBINAR}>Webinar</option>
+                                            <option value={TrainingType.INDUCTION}>Inducción</option>
+                                            <option value={TrainingType.REFRESHER}>Reforzamiento</option>
+                                            <option value={TrainingType.SPECIALIZED}>Especializada</option>
                                             <option value={TrainingType.CERTIFICATION}>Certificación</option>
+                                            <option value={TrainingType.WORKSHOP}>Taller</option>
                                         </select>
                                     </div>
                                 </div>

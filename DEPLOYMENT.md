@@ -16,13 +16,15 @@ En la sección de **Environment Variables**, agrega las siguientes variables:
 #### Variables de Firebase (REQUERIDAS)
 
 ```
-NEXT_PUBLIC_FIREBASE_API_KEY=AIzaSyCBUM48KFjHCes7TEdhZaz0a9wdqseayWI
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=compliance-a7928.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=compliance-a7928
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=compliance-a7928.firebasestorage.app
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=67526651942
-NEXT_PUBLIC_FIREBASE_APP_ID=1:67526651942:web:ee8dc7bef2c21094cf76e7
+NEXT_PUBLIC_FIREBASE_API_KEY=your_firebase_api_key_here
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=your-project-id
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your-project.firebasestorage.app
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
+NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
 ```
+
+**IMPORTANTE**: Obtén estos valores de tu Firebase Console → Project Settings → General
 
 #### Variables de Aplicación (REQUERIDAS)
 
