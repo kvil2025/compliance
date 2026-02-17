@@ -10,6 +10,17 @@ export interface User {
     lastLogin: Date;
 }
 
+export interface UserProfile {
+    uid: string;
+    email: string;
+    displayName: string;
+    photoURL?: string;
+    role: UserRole | string;
+    tenantId: string;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
 export enum UserRole {
     SUPER_ADMIN = 'super_admin', // Socios
     ADMIN_CLIENT = 'admin_client', // Ej: Romina Ulloa
