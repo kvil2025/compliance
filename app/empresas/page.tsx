@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTenant, Tenant } from '@/contexts/TenantContext';
+import { ElguetaLogoCompact } from '@/components/ElguetaLogo';
+import { useAuth } from '@/contexts/AuthContext';
 import {
     Building2,
     Plus,
@@ -20,6 +22,7 @@ import {
     ChevronRight,
     Star,
     AlertCircle,
+    LogOut,
 } from 'lucide-react';
 
 const industryIcons: Record<string, React.ElementType> = {
@@ -52,6 +55,8 @@ export default function EmpresasPage() {
     const router = useRouter();
     const [searchQuery, setSearchQuery] = useState('');
     const [filterStatus, setFilterStatus] = useState<string>('all');
+    const { signOut } = useAuth();
+    const [loggingOut, setLoggingOut] = useState(false);
 
     const filteredTenants = tenants.filter(tenant => {
         const matchesSearch =
@@ -80,14 +85,29 @@ export default function EmpresasPage() {
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex items-center justify-between h-16">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 bg-gradient-to-br from-primary-600 to-primary-700 rounded-xl shadow-lg shadow-primary-500/20">
-                                <Shield className="w-6 h-6 text-white" />
-                            </div>
-                            <div>
-                                <h1 className="text-lg font-bold text-slate-900">Compliance Pro</h1>
-                                <p className="text-xs text-slate-500">Ávila Elgueta</p>
-                            </div>
+                            <ElguetaLogoCompact />
                         </div>
+                        <button
+                            onClick={async () => {
+                                const confirmed = window.confirm('¿Estás seguro de que deseas cerrar sesión?');
+                                if (!confirmed) return;
+                                setLoggingOut(true);
+                                try {
+                                    await signOut();
+                                    router.push('/login');
+                                } catch (error) {
+                                    console.error('Error al cerrar sesión:', error);
+                                    setLoggingOut(false);
+                                }
+                            }}
+                            disabled={loggingOut}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium
+                                     text-slate-500 hover:text-red-600 hover:bg-red-50 transition-all
+                                     disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <LogOut className="w-4 h-4" />
+                            <span className="hidden sm:inline">{loggingOut ? 'Cerrando...' : 'Cerrar Sesión'}</span>
+                        </button>
                     </div>
                 </div>
             </header>
@@ -167,8 +187,8 @@ export default function EmpresasPage() {
                                 key={status}
                                 onClick={() => setFilterStatus(status)}
                                 className={`px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${filterStatus === status
-                                        ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/25'
-                                        : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                                    ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/25'
+                                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
                                     }`}
                             >
                                 {status === 'all' ? 'Todas' : status === 'active' ? 'Activas' : 'Inactivas'}

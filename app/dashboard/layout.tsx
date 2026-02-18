@@ -3,6 +3,8 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useTenant } from '@/contexts/TenantContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { ElguetaLogoCompact } from '@/components/ElguetaLogo';
 import Link from 'next/link';
 import {
     LayoutDashboard,
@@ -29,6 +31,8 @@ interface DashboardLayoutProps {
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
     const { selectedTenant, tenants, selectTenant, clearSelection } = useTenant();
+    const { signOut } = useAuth();
+    const [loggingOut, setLoggingOut] = useState(false);
     const router = useRouter();
     const pathname = usePathname();
     const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -80,6 +84,20 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         setTenantDropdownOpen(false);
     };
 
+    const handleLogout = async () => {
+        const confirmed = window.confirm('¿Estás seguro de que deseas cerrar sesión?');
+        if (!confirmed) return;
+        try {
+            setLoggingOut(true);
+            clearSelection();
+            await signOut();
+            router.push('/login');
+        } catch (error) {
+            console.error('Error al cerrar sesión:', error);
+            setLoggingOut(false);
+        }
+    };
+
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50">
             {/* Mobile Sidebar Overlay */}
@@ -100,13 +118,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     {/* Logo */}
                     <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 bg-gradient-to-br from-primary-600 to-primary-700 rounded-xl shadow-lg shadow-primary-500/20">
-                                <Shield className="w-6 h-6 text-white" />
-                            </div>
-                            <div>
-                                <h1 className="text-lg font-bold text-slate-900">Compliance Pro</h1>
-                                <p className="text-xs text-slate-500">Ávila Elgueta</p>
-                            </div>
+                            <ElguetaLogoCompact />
                         </div>
                         <button
                             onClick={() => setSidebarOpen(false)}
@@ -156,7 +168,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     </nav>
 
                     {/* Bottom Actions */}
-                    <div className="p-4 border-t border-slate-100">
+                    <div className="p-4 border-t border-slate-100 space-y-1">
                         <button
                             onClick={() => {
                                 clearSelection();
@@ -167,6 +179,16 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                         >
                             <ArrowLeft className="w-5 h-5 text-slate-400" />
                             Cambiar Empresa
+                        </button>
+                        <button
+                            onClick={handleLogout}
+                            disabled={loggingOut}
+                            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium 
+                                     text-red-600 hover:bg-red-50 hover:text-red-700 transition-all
+                                     disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <LogOut className="w-5 h-5" />
+                            {loggingOut ? 'Cerrando sesión...' : 'Cerrar Sesión'}
                         </button>
                     </div>
                 </div>
@@ -258,11 +280,20 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                             )}
                         </div>
 
-                        {/* Right: Notifications */}
-                        <div className="flex items-center gap-2">
+                        {/* Right: Notifications + Logout */}
+                        <div className="flex items-center gap-1">
                             <button className="relative p-2 rounded-lg hover:bg-slate-100 transition-colors">
                                 <Bell className="w-5 h-5 text-slate-600" />
                                 <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
+                            </button>
+                            <button
+                                onClick={handleLogout}
+                                disabled={loggingOut}
+                                className="p-2 rounded-lg hover:bg-red-50 transition-colors group
+                                         disabled:opacity-50 disabled:cursor-not-allowed"
+                                title="Cerrar Sesión"
+                            >
+                                <LogOut className="w-5 h-5 text-slate-400 group-hover:text-red-600 transition-colors" />
                             </button>
                         </div>
                     </div>

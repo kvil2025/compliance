@@ -22,6 +22,26 @@ const config: Config = {
                     800: '#1c4294',
                     900: '#0D2560', // Azul marino Elgueta
                 },
+                // Elgueta Brand Colors
+                navy: {
+                    DEFAULT: '#1B2B4B',
+                    50: '#E8EBF0',
+                    100: '#D1D7E1',
+                    200: '#A3AFC3',
+                    300: '#7587A5',
+                    400: '#485E87',
+                    500: '#1B2B4B',
+                    600: '#182643',
+                    700: '#14203A',
+                    800: '#111A31',
+                    900: '#0A1628',
+                    950: '#060D1A',
+                },
+                elgueta: {
+                    orange: '#E8461E',
+                    'orange-dark': '#D63D18',
+                    'orange-light': '#F05A34',
+                },
                 secondary: {
                     50: '#fef5f1',
                     100: '#fde5dc',

@@ -2,6 +2,8 @@
 
 import { useState, useMemo } from 'react';
 import { useTenant } from '@/contexts/TenantContext';
+import { useAcademia } from '@/contexts/AcademiaContext';
+import { Course, CourseModule } from '@/lib/academia-data';
 import Link from 'next/link';
 import {
     GraduationCap,
@@ -22,166 +24,13 @@ import {
     Lock,
     Eye,
     Filter,
+    Settings,
 } from 'lucide-react';
 import { ComplianceCategory } from '@/types';
 
-// ═══════════════════════════════════════════════════════
-// TYPES
-// ═══════════════════════════════════════════════════════
+// Types are now imported from '@/lib/academia-data'
 
-interface CourseModule {
-    id: string;
-    title: string;
-    duration: number; // minutes
-    youtubeId: string;
-    completed: boolean;
-    description: string;
-}
-
-interface Course {
-    id: string;
-    title: string;
-    description: string;
-    category: ComplianceCategory;
-    thumbnail: string;
-    instructor: string;
-    instructorOrg: string;
-    totalDuration: number; // minutes
-    modules: CourseModule[];
-    totalParticipants: number;
-    completedParticipants: number;
-    rating: number;
-    mandatory: boolean;
-    status: 'active' | 'upcoming' | 'completed';
-    tags: string[];
-    startDate: Date;
-    dueDate: Date;
-}
-
-// ═══════════════════════════════════════════════════════
-// DEMO COURSES
-// ═══════════════════════════════════════════════════════
-
-const DEMO_COURSES: Course[] = [
-    {
-        id: 'course-001',
-        title: 'Ley Karin — Acoso Laboral y Violencia en el Trabajo',
-        description: 'Capacitación obligatoria sobre la Ley 21.643 que modifica el Código del Trabajo en materia de prevención, investigación y sanción del acoso laboral, sexual y violencia en el trabajo.',
-        category: ComplianceCategory.LABORAL,
-        thumbnail: '🏛️',
-        instructor: 'Dra. María Fernanda Torres',
-        instructorOrg: 'Ávila Elgueta Consultores',
-        totalDuration: 90,
-        totalParticipants: 145,
-        completedParticipants: 89,
-        rating: 4.8,
-        mandatory: true,
-        status: 'active',
-        tags: ['Ley Karin', 'Obligatorio', 'Laboral'],
-        startDate: new Date('2026-01-10'),
-        dueDate: new Date('2026-03-15'),
-        modules: [
-            { id: 'mod-001', title: '¿Qué es la Ley Karin?', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Introducción a la Ley 21.643 y sus principales cambios al Código del Trabajo.' },
-            { id: 'mod-002', title: 'Tipos de Acoso y Violencia', duration: 30, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Identificación de conductas de acoso laboral, sexual y violencia en el trabajo.' },
-            { id: 'mod-003', title: 'Protocolo de Denuncia', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Procedimiento paso a paso para realizar una denuncia de acoso o violencia.' },
-            { id: 'mod-004', title: 'Rol del Empleador', duration: 15, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Obligaciones y responsabilidades del empleador ante situaciones de acoso.' },
-        ],
-    },
-    {
-        id: 'course-002',
-        title: 'Modelo de Prevención de Delitos — Ley 20.393',
-        description: 'Capacitación sobre responsabilidad penal de las personas jurídicas y el modelo de prevención de delitos. Incluye análisis de casos y mejores prácticas.',
-        category: ComplianceCategory.PENAL,
-        thumbnail: '⚖️',
-        instructor: 'Carlos Ávila Elgueta',
-        instructorOrg: 'Ávila Elgueta Consultores',
-        totalDuration: 120,
-        totalParticipants: 145,
-        completedParticipants: 52,
-        rating: 4.9,
-        mandatory: true,
-        status: 'active',
-        tags: ['MPD', 'Ley 20.393', 'Obligatorio'],
-        startDate: new Date('2026-01-15'),
-        dueDate: new Date('2026-04-30'),
-        modules: [
-            { id: 'mod-005', title: 'Introducción al MPD', duration: 30, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Fundamentos de la responsabilidad penal de las personas jurídicas en Chile.' },
-            { id: 'mod-006', title: 'Delitos Base', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Catálogo de delitos cubiertos por la Ley 20.393 y sus implicaciones.' },
-            { id: 'mod-007', title: 'Canal de Denuncias', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Implementación y gestión del canal de denuncias anónimo.' },
-            { id: 'mod-008', title: 'Due Diligence', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Procesos de debida diligencia para terceros y proveedores.' },
-            { id: 'mod-009', title: 'Caso Práctico', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Análisis de casos reales de responsabilidad penal empresarial.' },
-        ],
-    },
-    {
-        id: 'course-003',
-        title: 'Prevención de Riesgos en Faena',
-        description: 'Capacitación sobre prevención de riesgos laborales en operaciones mineras. Incluye uso de EPP, protocolos de emergencia y seguridad en espacios confinados.',
-        category: ComplianceCategory.SEGURIDAD,
-        thumbnail: '🦺',
-        instructor: 'Roberto Silva Muñoz',
-        instructorOrg: 'Mutualseg',
-        totalDuration: 60,
-        totalParticipants: 78,
-        completedParticipants: 65,
-        rating: 4.6,
-        mandatory: true,
-        status: 'active',
-        tags: ['EPP', 'Seguridad', 'Minería'],
-        startDate: new Date('2025-12-01'),
-        dueDate: new Date('2026-02-28'),
-        modules: [
-            { id: 'mod-010', title: 'EPP Nivel Básico', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Uso correcto del equipo de protección personal en faena.' },
-            { id: 'mod-011', title: 'Protocolo de Emergencias', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Planes de evacuación y respuesta ante emergencias.' },
-            { id: 'mod-012', title: 'Espacios Confinados', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Seguridad en trabajos dentro de espacios confinados.' },
-        ],
-    },
-    {
-        id: 'course-004',
-        title: 'Gestión Ambiental — ISO 14001',
-        description: 'Introducción a los sistemas de gestión ambiental bajo la norma ISO 14001. Aplicable a operaciones industriales y mineras.',
-        category: ComplianceCategory.MEDIOAMBIENTAL,
-        thumbnail: '🌿',
-        instructor: 'Francisca Torres',
-        instructorOrg: 'EcoConsult',
-        totalDuration: 75,
-        totalParticipants: 40,
-        completedParticipants: 12,
-        rating: 4.5,
-        mandatory: false,
-        status: 'upcoming',
-        tags: ['ISO 14001', 'Ambiental', 'Opcional'],
-        startDate: new Date('2026-03-01'),
-        dueDate: new Date('2026-05-31'),
-        modules: [
-            { id: 'mod-013', title: 'Fundamentos ISO 14001', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Estructura y principios de la norma ISO 14001.' },
-            { id: 'mod-014', title: 'Aspectos Ambientales', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Identificación y evaluación de aspectos ambientales significativos.' },
-            { id: 'mod-015', title: 'Reportes Ambientales', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Elaboración de informes ambientales según normativa.' },
-        ],
-    },
-    {
-        id: 'course-005',
-        title: 'Ética Empresarial y Compliance',
-        description: 'Curso avanzado sobre ética empresarial, gobierno corporativo y mejores prácticas de compliance para directivos y gerentes.',
-        category: ComplianceCategory.PENAL,
-        thumbnail: '🎯',
-        instructor: 'Dr. Carlos Ávila',
-        instructorOrg: 'Ávila Elgueta Consultores',
-        totalDuration: 45,
-        totalParticipants: 30,
-        completedParticipants: 30,
-        rating: 5.0,
-        mandatory: false,
-        status: 'completed',
-        tags: ['Ética', 'Gobierno Corporativo', 'Directivos'],
-        startDate: new Date('2025-09-01'),
-        dueDate: new Date('2025-11-30'),
-        modules: [
-            { id: 'mod-016', title: 'Ética y Compliance', duration: 15, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Relación entre ética empresarial y programas de compliance.' },
-            { id: 'mod-017', title: 'Gobierno Corporativo', duration: 15, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Estructura de gobierno corporativo y su rol en compliance.' },
-            { id: 'mod-018', title: 'Casos de Estudio', duration: 15, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Análisis de casos emblemáticos de compliance corporativo.' },
-        ],
-    },
-];
+// Courses are now loaded from AcademiaContext
 
 // ═══════════════════════════════════════════════════════
 // HELPERS
@@ -213,13 +62,14 @@ const statusConfig: Record<string, { label: string; color: string }> = {
 
 export default function AcademiaPage() {
     const { selectedTenant } = useTenant();
+    const { courses } = useAcademia();
     const [searchTerm, setSearchTerm] = useState('');
     const [filterCategory, setFilterCategory] = useState<string>('all');
     const [filterStatus, setFilterStatus] = useState<string>('all');
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
     const filteredCourses = useMemo(() => {
-        return DEMO_COURSES.filter(course => {
+        return courses.filter(course => {
             const matchesSearch = course.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 course.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 course.tags.some(t => t.toLowerCase().includes(searchTerm.toLowerCase()));
@@ -227,18 +77,18 @@ export default function AcademiaPage() {
             const matchesStatus = filterStatus === 'all' || course.status === filterStatus;
             return matchesSearch && matchesCategory && matchesStatus;
         });
-    }, [searchTerm, filterCategory, filterStatus]);
+    }, [courses, searchTerm, filterCategory, filterStatus]);
 
     const stats = useMemo(() => {
-        const totalModules = DEMO_COURSES.reduce((sum, c) => sum + c.modules.length, 0);
-        const completedModules = DEMO_COURSES.reduce((sum, c) => sum + c.modules.filter(m => m.completed).length, 0);
-        const totalHours = DEMO_COURSES.reduce((sum, c) => sum + c.totalDuration, 0);
-        const avgRating = DEMO_COURSES.reduce((sum, c) => sum + c.rating, 0) / DEMO_COURSES.length;
-        const mandatoryCourses = DEMO_COURSES.filter(c => c.mandatory);
+        const totalModules = courses.reduce((sum, c) => sum + c.modules.length, 0);
+        const completedModules = courses.reduce((sum, c) => sum + c.modules.filter(m => m.completed).length, 0);
+        const totalHours = courses.reduce((sum, c) => sum + c.totalDuration, 0);
+        const avgRating = courses.length > 0 ? courses.reduce((sum, c) => sum + c.rating, 0) / courses.length : 0;
+        const mandatoryCourses = courses.filter(c => c.mandatory);
         const mandatoryCompleted = mandatoryCourses.filter(c => c.status === 'completed').length;
         return {
-            totalCourses: DEMO_COURSES.length,
-            activeCourses: DEMO_COURSES.filter(c => c.status === 'active').length,
+            totalCourses: courses.length,
+            activeCourses: courses.filter(c => c.status === 'active').length,
             completedModules,
             totalModules,
             totalHours: Math.round(totalHours / 60),
@@ -246,9 +96,9 @@ export default function AcademiaPage() {
             mandatoryCompliance: mandatoryCourses.length > 0
                 ? Math.round((mandatoryCompleted / mandatoryCourses.length) * 100)
                 : 0,
-            certificates: DEMO_COURSES.filter(c => c.status === 'completed').length,
+            certificates: courses.filter(c => c.status === 'completed').length,
         };
-    }, []);
+    }, [courses]);
 
     if (!selectedTenant) return null;
 
@@ -262,14 +112,24 @@ export default function AcademiaPage() {
                         Capacitaciones y cursos para {selectedTenant.name}
                     </p>
                 </div>
-                <Link
-                    href="/dashboard/academia/new"
-                    className="flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white rounded-xl font-medium text-sm
-                             hover:bg-primary-700 transition-all shadow-lg shadow-primary-500/20"
-                >
-                    <Plus className="w-4 h-4" />
-                    Nuevo Curso
-                </Link>
+                <div className="flex items-center gap-3">
+                    <Link
+                        href="/dashboard/academia/admin"
+                        className="flex items-center gap-2 px-5 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-medium text-sm
+                                 hover:bg-slate-200 transition-all"
+                    >
+                        <Settings className="w-4 h-4" />
+                        Gestionar Cursos
+                    </Link>
+                    <Link
+                        href="/dashboard/academia/admin"
+                        className="flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white rounded-xl font-medium text-sm
+                                 hover:bg-primary-700 transition-all shadow-lg shadow-primary-500/20"
+                    >
+                        <Plus className="w-4 h-4" />
+                        Nuevo Curso
+                    </Link>
+                </div>
             </div>
 
             {/* Stats Row */}

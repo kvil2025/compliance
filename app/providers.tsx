@@ -2,12 +2,15 @@
 
 import { AuthProvider } from '@/contexts/AuthContext';
 import { TenantProvider } from '@/contexts/TenantContext';
+import { AcademiaProvider } from '@/contexts/AcademiaContext';
 
 export function Providers({ children }: { children: React.ReactNode }) {
     return (
         <AuthProvider>
             <TenantProvider>
-                {children}
+                <AcademiaProvider>
+                    {children}
+                </AcademiaProvider>
             </TenantProvider>
         </AuthProvider>
     );
