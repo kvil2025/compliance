@@ -1,14 +1,15 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { motion } from 'framer-motion';
-import { Shield, Chrome } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Shield, Chrome, AlertTriangle } from 'lucide-react';
 
 export default function LoginPage() {
-    const { user, loading, signInWithGoogle } = useAuth();
+    const { user, loading, signInWithGoogle, authError } = useAuth();
     const router = useRouter();
+    const [isSigningIn, setIsSigningIn] = useState(false);
 
     useEffect(() => {
         if (user && !loading) {
@@ -18,9 +19,12 @@ export default function LoginPage() {
 
     const handleGoogleSignIn = async () => {
         try {
+            setIsSigningIn(true);
             await signInWithGoogle();
         } catch (error) {
             console.error('Error al iniciar sesión:', error);
+        } finally {
+            setIsSigningIn(false);
         }
     };
 
@@ -64,19 +68,44 @@ export default function LoginPage() {
                     </p>
                 </div>
 
+                {/* Error de autorización */}
+                <AnimatePresence>
+                    {authError && (
+                        <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3"
+                        >
+                            <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+                            <p className="text-sm text-red-700">{authError}</p>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
                 {/* Sign In Button */}
                 <button
                     onClick={handleGoogleSignIn}
-                    className="w-full bg-white hover:bg-gray-50 text-slate-900 font-medium py-4 px-6 rounded-xl border-2 border-slate-200 hover:border-primary-900 transition-all duration-300 flex items-center justify-center gap-3 shadow-md hover:shadow-lg group"
+                    disabled={isSigningIn}
+                    className="w-full bg-white hover:bg-gray-50 text-slate-900 font-medium py-4 px-6 rounded-xl border-2 border-slate-200 hover:border-primary-900 transition-all duration-300 flex items-center justify-center gap-3 shadow-md hover:shadow-lg group disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                    <Chrome className="w-5 h-5 text-primary-900 group-hover:scale-110 transition-transform" />
-                    <span>Iniciar sesión con Google</span>
+                    {isSigningIn ? (
+                        <>
+                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-900"></div>
+                            <span>Verificando acceso...</span>
+                        </>
+                    ) : (
+                        <>
+                            <Chrome className="w-5 h-5 text-primary-900 group-hover:scale-110 transition-transform" />
+                            <span>Iniciar sesión con Google</span>
+                        </>
+                    )}
                 </button>
 
                 {/* Info */}
                 <div className="mt-8 text-center">
                     <p className="text-xs text-slate-500">
-                        Al iniciar sesión, aceptas nuestros términos de servicio y política de privacidad
+                        Acceso restringido a usuarios autorizados
                     </p>
                 </div>
 

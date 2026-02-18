@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { Providers } from './providers'
 
@@ -7,7 +7,12 @@ export const metadata: Metadata = {
     description: 'Plataforma SaaS de Gestión de Cumplimiento Penal y Laboral',
     keywords: ['compliance', 'cumplimiento', 'penal', 'laboral', 'gestión'],
     authors: [{ name: 'Ávila Elgueta' }],
-    viewport: 'width=device-width, initial-scale=1, maximum-scale=1',
+}
+
+export const viewport: Viewport = {
+    width: 'device-width',
+    initialScale: 1,
+    maximumScale: 1,
     themeColor: '#0D2560',
 }
 

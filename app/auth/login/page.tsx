@@ -1,14 +1,14 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Shield, Chrome, ArrowLeft } from 'lucide-react';
+import { Shield, Chrome, ArrowLeft, AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 export default function LoginPage() {
-    const { signInWithGoogle, user, loading } = useAuth();
+    const { signInWithGoogle, user, loading, authError } = useAuth();
     const router = useRouter();
     const [isSigningIn, setIsSigningIn] = useState(false);
 
@@ -77,6 +77,18 @@ export default function LoginPage() {
                     <p className="text-center text-slate-600 dark:text-slate-300 mb-8">
                         Inicia sesión con tu cuenta de Google autorizada
                     </p>
+
+                    {/* Error de autorización */}
+                    {authError && (
+                        <motion.div
+                            initial={{ opacity: 0, y: -10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl flex items-start gap-3"
+                        >
+                            <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+                            <p className="text-sm text-red-700 dark:text-red-300">{authError}</p>
+                        </motion.div>
+                    )}
 
                     {/* Google Sign In Button */}
                     <button

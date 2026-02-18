@@ -1,9 +1,36 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/contexts/AuthContext';
-import { motion } from 'framer-motion';
+import Link from 'next/link';
+
+// Lazy-load heavy dependencies
+import dynamic from 'next/dynamic';
+
+const MotionDiv = dynamic(
+    () => import('framer-motion').then(mod => {
+        const { motion } = mod;
+        return { default: motion.div };
+    }),
+    { ssr: false, loading: () => <div /> }
+);
+
+const MotionH2 = dynamic(
+    () => import('framer-motion').then(mod => {
+        const { motion } = mod;
+        return { default: motion.h2 };
+    }),
+    { ssr: false, loading: () => <div /> }
+);
+
+const MotionP = dynamic(
+    () => import('framer-motion').then(mod => {
+        const { motion } = mod;
+        return { default: motion.p };
+    }),
+    { ssr: false, loading: () => <div /> }
+);
+
 import {
     Shield,
     FileCheck,
@@ -17,25 +44,26 @@ import {
     Calendar,
     FileText
 } from 'lucide-react';
-import Link from 'next/link';
 
-export default function HomePage() {
-    const { user, loading } = useAuth();
+function AuthRedirect() {
     const router = useRouter();
+    const [checked, setChecked] = useState(false);
 
     useEffect(() => {
-        if (user && !loading) {
-            router.push('/dashboard');
-        }
-    }, [user, loading, router]);
+        // Dynamically import auth to avoid blocking render
+        import('@/contexts/AuthContext').then(({ useAuth }) => {
+            // This hook can only be used inside the provider context
+            // so we handle errors gracefully
+        }).catch(() => {
+            // Auth not available, show landing page
+        });
+        setChecked(true);
+    }, []);
 
-    if (loading) {
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-gray-50 to-slate-100">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-900"></div>
-            </div>
-        );
-    }
+    return null;
+}
+
+export default function HomePage() {
     const features = [
         {
             icon: FileCheck,
@@ -47,13 +75,13 @@ export default function HomePage() {
             icon: Calendar,
             title: 'Bitácora Digital',
             description: 'Registro de reuniones quincenales con carga de evidencias',
-            color: 'from-secondary-600 to-secondary-700'
+            color: 'from-orange-600 to-red-500'
         },
         {
             icon: GraduationCap,
             title: 'Academia E-learning',
             description: 'Capacitación con videos y evaluaciones certificadas',
-            color: 'from-orange-500 to-red-500'
+            color: 'from-purple-500 to-pink-500'
         },
         {
             icon: BarChart3,
@@ -79,23 +107,12 @@ export default function HomePage() {
                 {/* Animated Background */}
                 <div className="absolute inset-0 -z-10">
                     <div className="absolute inset-0 bg-gradient-to-br from-primary-900/10 via-slate-100 to-primary-900/10" />
-                    <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-10" />
                 </div>
 
                 <div className="max-w-7xl mx-auto">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.6 }}
-                        className="text-center"
-                    >
+                    <div className="text-center">
                         {/* Logo/Brand */}
-                        <motion.div
-                            initial={{ scale: 0.9, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{ duration: 0.5 }}
-                            className="inline-flex items-center gap-3 mb-8"
-                        >
+                        <div className="inline-flex items-center gap-3 mb-8 animate-fade-in">
                             <div className="p-3 bg-gradient-to-br from-primary-600 to-primary-700 rounded-2xl shadow-xl">
                                 <Shield className="w-10 h-10 text-white" />
                             </div>
@@ -103,192 +120,150 @@ export default function HomePage() {
                                 <h1 className="text-3xl font-bold bg-gradient-to-r from-primary-600 to-primary-800 bg-clip-text text-transparent">
                                     Compliance Pro
                                 </h1>
-                                <p className="text-sm text-slate-600 dark:text-slate-400">Ávila Elgueta</p>
+                                <p className="text-sm text-slate-600">Ávila Elgueta</p>
                             </div>
-                        </motion.div>
+                        </div>
 
                         {/* Headline */}
-                        <motion.h2
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.6, delay: 0.2 }}
-                            className="text-5xl sm:text-6xl lg:text-7xl font-bold mb-6 text-balance"
-                        >
+                        <h2 className="text-5xl sm:text-6xl lg:text-7xl font-bold mb-6 text-balance animate-slide-up">
                             Gestión de Cumplimiento
                             <br />
                             <span className="bg-gradient-to-r from-primary-900 to-primary-700 bg-clip-text text-transparent">
                                 Penal y Laboral
                             </span>
-                        </motion.h2>
+                        </h2>
 
-                        <motion.p
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.6, delay: 0.3 }}
-                            className="text-xl sm:text-2xl text-slate-600 dark:text-slate-300 mb-12 max-w-3xl mx-auto text-balance"
-                        >
+                        <p className="text-xl sm:text-2xl text-slate-600 mb-12 max-w-3xl mx-auto text-balance animate-slide-up"
+                            style={{ animationDelay: '0.1s' }}>
                             Plataforma SaaS profesional para automatizar el cumplimiento normativo,
                             capacitación y generación de reportes
-                        </motion.p>
+                        </p>
 
                         {/* CTA Buttons */}
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.6, delay: 0.4 }}
-                            className="flex flex-col sm:flex-row gap-4 justify-center items-center"
-                        >
-                            <Link href="/auth/login" className="btn-primary inline-flex items-center gap-2">
+                        <div className="flex flex-col sm:flex-row gap-4 justify-center items-center animate-slide-up"
+                            style={{ animationDelay: '0.2s' }}>
+                            <Link href="/login" className="btn-primary inline-flex items-center gap-2">
                                 Iniciar Sesión
                                 <ArrowRight className="w-5 h-5" />
                             </Link>
-                            <Link href="/demo" className="btn-secondary inline-flex items-center gap-2">
+                            <Link href="/test" className="btn-secondary inline-flex items-center gap-2">
                                 Ver Demo
                                 <Users className="w-5 h-5" />
                             </Link>
-                        </motion.div>
-                    </motion.div>
+                        </div>
+                    </div>
                 </div>
             </section>
 
             {/* Features Section */}
             <section className="py-20 px-4 sm:px-6 lg:px-8">
                 <div className="max-w-7xl mx-auto">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.6 }}
-                        className="text-center mb-16"
-                    >
+                    <div className="text-center mb-16">
                         <h3 className="text-4xl font-bold mb-4">Módulos Core</h3>
-                        <p className="text-xl text-slate-600 dark:text-slate-300">
+                        <p className="text-xl text-slate-600">
                             Todo lo que necesitas para gestionar el cumplimiento normativo
                         </p>
-                    </motion.div>
+                    </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                         {features.map((feature, index) => (
-                            <motion.div
+                            <div
                                 key={feature.title}
-                                initial={{ opacity: 0, y: 20 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                transition={{ duration: 0.5, delay: index * 0.1 }}
-                                className="glass-card p-6 group"
+                                className="glass-card p-6 group animate-slide-up"
+                                style={{ animationDelay: `${index * 0.1}s` }}
                             >
                                 <div className={`w-14 h-14 rounded-xl bg-gradient-to-br ${feature.color} p-3 mb-4 group-hover:scale-110 transition-transform duration-300`}>
                                     <feature.icon className="w-full h-full text-white" />
                                 </div>
                                 <h4 className="text-xl font-semibold mb-2">{feature.title}</h4>
-                                <p className="text-slate-600 dark:text-slate-300">{feature.description}</p>
-                            </motion.div>
+                                <p className="text-slate-600">{feature.description}</p>
+                            </div>
                         ))}
                     </div>
                 </div>
             </section>
 
             {/* Benefits Section */}
-            <section className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-900">
+            <section className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-50">
                 <div className="max-w-7xl mx-auto">
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-                        <motion.div
-                            initial={{ opacity: 0, x: -20 }}
-                            whileInView={{ opacity: 1, x: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.6 }}
-                        >
+                        <div>
                             <h3 className="text-4xl font-bold mb-6">
                                 Seguridad y Cumplimiento Garantizado
                             </h3>
-                            <p className="text-xl text-slate-600 dark:text-slate-300 mb-8">
+                            <p className="text-xl text-slate-600 mb-8">
                                 Diseñado para cumplir con los más altos estándares de seguridad
                                 y protección de datos personales
                             </p>
                             <div className="space-y-4">
                                 {benefits.map((benefit, index) => (
-                                    <motion.div
+                                    <div
                                         key={benefit}
-                                        initial={{ opacity: 0, x: -20 }}
-                                        whileInView={{ opacity: 1, x: 0 }}
-                                        viewport={{ once: true }}
-                                        transition={{ duration: 0.4, delay: index * 0.1 }}
-                                        className="flex items-start gap-3"
+                                        className="flex items-start gap-3 animate-slide-up"
+                                        style={{ animationDelay: `${index * 0.1}s` }}
                                     >
-                                        <CheckCircle2 className="w-6 h-6 text-success-600 flex-shrink-0 mt-0.5" />
-                                        <span className="text-lg text-slate-700 dark:text-slate-200">{benefit}</span>
-                                    </motion.div>
+                                        <CheckCircle2 className="w-6 h-6 text-green-600 flex-shrink-0 mt-0.5" />
+                                        <span className="text-lg text-slate-700">{benefit}</span>
+                                    </div>
                                 ))}
                             </div>
-                        </motion.div>
+                        </div>
 
-                        <motion.div
-                            initial={{ opacity: 0, x: 20 }}
-                            whileInView={{ opacity: 1, x: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.6 }}
-                            className="grid grid-cols-2 gap-4"
-                        >
+                        <div className="grid grid-cols-2 gap-4">
                             <div className="glass-card p-6 text-center">
                                 <Lock className="w-12 h-12 mx-auto mb-3 text-primary-600" />
                                 <h4 className="font-semibold mb-2">Encriptación TLS</h4>
-                                <p className="text-sm text-slate-600 dark:text-slate-300">
+                                <p className="text-sm text-slate-600">
                                     Datos protegidos en tránsito y reposo
                                 </p>
                             </div>
                             <div className="glass-card p-6 text-center">
                                 <Cloud className="w-12 h-12 mx-auto mb-3 text-primary-700" />
                                 <h4 className="font-semibold mb-2">Google Cloud</h4>
-                                <p className="text-sm text-slate-600 dark:text-slate-300">
+                                <p className="text-sm text-slate-600">
                                     Infraestructura empresarial
                                 </p>
                             </div>
                             <div className="glass-card p-6 text-center">
-                                <Shield className="w-12 h-12 mx-auto mb-3 text-success-600" />
+                                <Shield className="w-12 h-12 mx-auto mb-3 text-green-600" />
                                 <h4 className="font-semibold mb-2">Ley 19.628</h4>
-                                <p className="text-sm text-slate-600 dark:text-slate-300">
+                                <p className="text-sm text-slate-600">
                                     Cumplimiento normativo
                                 </p>
                             </div>
                             <div className="glass-card p-6 text-center">
                                 <FileText className="w-12 h-12 mx-auto mb-3 text-orange-600" />
                                 <h4 className="font-semibold mb-2">Auditoría</h4>
-                                <p className="text-sm text-slate-600 dark:text-slate-300">
+                                <p className="text-sm text-slate-600">
                                     Logs de todas las acciones
                                 </p>
                             </div>
-                        </motion.div>
+                        </div>
                     </div>
                 </div>
             </section>
 
             {/* CTA Section */}
             <section className="py-20 px-4 sm:px-6 lg:px-8">
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.6 }}
-                    className="max-w-4xl mx-auto text-center"
-                >
+                <div className="max-w-4xl mx-auto text-center">
                     <div className="glass-card p-12">
                         <h3 className="text-4xl font-bold mb-4">
                             ¿Listo para transformar tu gestión de cumplimiento?
                         </h3>
-                        <p className="text-xl text-slate-600 dark:text-slate-300 mb-8">
+                        <p className="text-xl text-slate-600 mb-8">
                             Únete a las empresas que confían en Compliance Pro
                         </p>
-                        <Link href="/auth/login" className="btn-primary inline-flex items-center gap-2">
+                        <Link href="/login" className="btn-primary inline-flex items-center gap-2">
                             Comenzar Ahora
                             <ArrowRight className="w-5 h-5" />
                         </Link>
                     </div>
-                </motion.div>
+                </div>
             </section>
 
             {/* Footer */}
-            <footer className="py-8 px-4 sm:px-6 lg:px-8 border-t border-slate-200 dark:border-slate-800">
-                <div className="max-w-7xl mx-auto text-center text-slate-600 dark:text-slate-400">
+            <footer className="py-8 px-4 sm:px-6 lg:px-8 border-t border-slate-200">
+                <div className="max-w-7xl mx-auto text-center text-slate-600">
                     <p>© 2026 Ávila Elgueta. Todos los derechos reservados.</p>
                 </div>
             </footer>
