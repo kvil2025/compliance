@@ -20,8 +20,8 @@ import { UserProfile, UserRole } from '@/types';
 // ═══════════════════════════════════════════════════════════
 const HARDCODED_AUTHORIZED_EMAILS: Record<string, UserRole> = {
     'cristian.avila@geologgia.cl': UserRole.SUPER_ADMIN,
-    // Agrega el email de tu socio aquí cuando lo tengas:
-    // 'socio@email.com': UserRole.SUPER_ADMIN,
+    'alejandraoelgueta556@gmail.com': UserRole.SUPER_ADMIN,
+    'cavilacisternas@icloud.com': UserRole.SUPER_ADMIN,
 };
 
 interface AuthContextType {

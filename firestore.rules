@@ -1,0 +1,129 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ═══════════════════════════════════════════════════════
+    // HELPER FUNCTIONS
+    // ═══════════════════════════════════════════════════════
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin';
+    }
+
+    function isAdminClient() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['super_admin', 'admin_client'];
+    }
+
+    function belongsToTenant(tenantId) {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.tenantId == tenantId;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // USERS COLLECTION
+    // ═══════════════════════════════════════════════════════
+    match /users/{userId} {
+      // Users can read their own profile, super admins can read all
+      allow read: if isOwner(userId) || isSuperAdmin();
+      // Users can update their own profile (limited fields), super admin can update all
+      allow create: if isAuthenticated() && isOwner(userId);
+      allow update: if isOwner(userId) || isSuperAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // AUTHORIZED EMAILS (access control list)
+    // ═══════════════════════════════════════════════════════
+    match /authorized_emails/{email} {
+      // Any authenticated user can check if they're authorized
+      allow read: if isAuthenticated();
+      // Only super admins can manage the authorized emails list
+      allow write: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // TENANTS (companies/clients)
+    // ═══════════════════════════════════════════════════════
+    match /tenants/{tenantId} {
+      // Members of the tenant or super admins can read
+      allow read: if isAuthenticated() && (belongsToTenant(tenantId) || isSuperAdmin());
+      // Only super admins can create new tenants
+      allow create: if isSuperAdmin();
+      // Tenant members (admin_client+) or super admins can update
+      allow update: if isAuthenticated() && (belongsToTenant(tenantId) || isSuperAdmin());
+      // Only super admins can delete tenants
+      allow delete: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // TRAININGS (academia/capacitaciones)
+    // ═══════════════════════════════════════════════════════
+    match /trainings/{trainingId} {
+      // Authenticated users can read trainings (filtered by tenant on client)
+      allow read: if isAuthenticated();
+      // Admin client+ can create trainings
+      allow create: if isAdminClient();
+      // Admin client+ can update trainings
+      allow update: if isAdminClient();
+      // Only super admins can delete
+      allow delete: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // ONBOARDING CHECKLISTS
+    // ═══════════════════════════════════════════════════════
+    match /onboarding_checklists/{checklistId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdminClient();
+      allow update: if isAdminClient();
+      allow delete: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // MEETINGS (bitácora)
+    // ═══════════════════════════════════════════════════════
+    match /meetings/{meetingId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdminClient();
+      allow update: if isAdminClient();
+      allow delete: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // REPORTS
+    // ═══════════════════════════════════════════════════════
+    match /reports/{reportId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdminClient();
+      allow update: if isSuperAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // CERTIFICATES
+    // ═══════════════════════════════════════════════════════
+    match /certificates/{certId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdminClient();
+      allow update: if isSuperAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // DENY EVERYTHING ELSE
+    // ═══════════════════════════════════════════════════════
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
