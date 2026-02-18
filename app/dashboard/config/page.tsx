@@ -28,6 +28,7 @@ import {
     ExternalLink,
     Camera,
     Pencil,
+    FileText,
 } from 'lucide-react';
 
 // ═══════════════════════════════════════════════════════
@@ -119,8 +120,8 @@ export default function ConfigPage() {
                 <button
                     onClick={handleSave}
                     className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition-all ${saved
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/20'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/20'
                         }`}
                 >
                     {saved ? (
@@ -149,8 +150,8 @@ export default function ConfigPage() {
                                         key={tab.key}
                                         onClick={() => setActiveTab(tab.key)}
                                         className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${activeTab === tab.key
-                                                ? 'bg-primary-50 text-primary-700'
-                                                : 'text-slate-600 hover:bg-slate-50'
+                                            ? 'bg-primary-50 text-primary-700'
+                                            : 'text-slate-600 hover:bg-slate-50'
                                             }`}
                                     >
                                         <Icon className={`w-4 h-4 ${activeTab === tab.key ? 'text-primary-600' : 'text-slate-400'}`} />
