@@ -147,24 +147,6 @@ export default function LoginPage() {
                             )}
                         </button>
 
-                        {/* Divider */}
-                        <div className="my-8 flex items-center gap-4">
-                            <div className="flex-1 h-px bg-slate-200" />
-                            <span className="text-xs text-slate-400 font-medium">o</span>
-                            <div className="flex-1 h-px bg-slate-200" />
-                        </div>
-
-                        {/* Demo access */}
-                        <Link
-                            href="/test"
-                            className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 
-                                     bg-[#1B2B4B] text-white rounded-2xl text-sm font-semibold
-                                     hover:bg-[#142038] transition-all hover:-translate-y-0.5 active:translate-y-0
-                                     shadow-lg shadow-[#1B2B4B]/20"
-                        >
-                            Acceder al Demo
-                        </Link>
-
                         {/* Info */}
                         <div className="mt-8 text-center">
                             <p className="text-xs text-slate-400">

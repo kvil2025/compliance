@@ -120,6 +120,16 @@ service cloud.firestore {
     }
 
     // ═══════════════════════════════════════════════════════
+    // DEMO REQUESTS (public lead capture form)
+    // ═══════════════════════════════════════════════════════
+    match /demo_requests/{requestId} {
+      // Anyone can submit a demo request (public form)
+      allow create: if true;
+      // Only super admins can read, update or delete requests
+      allow read, update, delete: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
     // DENY EVERYTHING ELSE
     // ═══════════════════════════════════════════════════════
     match /{document=**} {

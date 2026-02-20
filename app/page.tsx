@@ -178,13 +178,13 @@ export default function HomePage() {
                         </div>
                     </Link>
                     <div className="flex items-center gap-3">
-                        <a
-                            href="mailto:contacto@elgueta.cl?subject=Solicitud%20de%20Demo%20-%20Compliance%20Pro&body=Hola%2C%20me%20gustar%C3%ADa%20solicitar%20una%20demostraci%C3%B3n%20de%20la%20plataforma%20Compliance%20Pro.%0A%0ANombre%3A%20%0AEmpresa%3A%20%0ATel%C3%A9fono%3A%20"
+                        <Link
+                            href="/solicitar-demo"
                             className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-slate-700 
                                      hover:text-slate-900 transition-colors"
                         >
                             Solicitar Demo
-                        </a>
+                        </Link>
                         <Link
                             href="/login"
                             className="inline-flex items-center gap-2 px-6 py-2.5 text-white rounded-xl 
@@ -289,15 +289,15 @@ export default function HomePage() {
                             Comenzar Ahora
                             <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                         </Link>
-                        <a
-                            href="mailto:contacto@elgueta.cl?subject=Solicitud%20de%20Demo%20-%20Compliance%20Pro&body=Hola%2C%20me%20gustar%C3%ADa%20solicitar%20una%20demostraci%C3%B3n%20de%20la%20plataforma%20Compliance%20Pro.%0A%0ANombre%3A%20%0AEmpresa%3A%20%0ATel%C3%A9fono%3A%20"
+                        <Link
+                            href="/solicitar-demo"
                             className="inline-flex items-center gap-3 px-8 py-4 bg-white/5 text-white border border-white/15 
                                      rounded-2xl text-lg font-semibold hover:bg-white/10 transition-all backdrop-blur-sm
                                      hover:-translate-y-1 active:translate-y-0"
                         >
                             <Users className="w-5 h-5" />
                             Solicitar Demo
-                        </a>
+                        </Link>
                     </div>
 
                     {/* Scroll indicator */}
@@ -505,13 +505,13 @@ export default function HomePage() {
                                     Comenzar Ahora
                                     <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                                 </Link>
-                                <a
-                                    href="mailto:contacto@elgueta.cl?subject=Solicitud%20de%20Demo%20-%20Compliance%20Pro&body=Hola%2C%20me%20gustar%C3%ADa%20solicitar%20una%20demostraci%C3%B3n%20de%20la%20plataforma%20Compliance%20Pro.%0A%0ANombre%3A%20%0AEmpresa%3A%20%0ATel%C3%A9fono%3A%20"
+                                <Link
+                                    href="/solicitar-demo"
                                     className="inline-flex items-center gap-3 px-8 py-4 bg-white/10 text-white border border-white/20 
                                              rounded-2xl text-lg font-medium hover:bg-white/15 transition-all hover:-translate-y-1"
                                 >
                                     Solicitar Demo
-                                </a>
+                                </Link>
                             </div>
                         </div>
                     </div>

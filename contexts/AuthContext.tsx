@@ -90,6 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [loading, setLoading] = useState(true);
     const [authError, setAuthError] = useState<string | null>(null);
 
+
     useEffect(() => {
         // Safety timeout: never stay in loading state for more than 5 seconds
         const timeout = setTimeout(() => {
@@ -208,6 +209,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             throw error;
         }
     };
+
+
 
     const value = {
         user,

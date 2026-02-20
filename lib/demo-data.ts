@@ -174,9 +174,22 @@ export const DemoDataService = {
     getActiveTrainings: (tenantId: string) => DEMO_TRAININGS.filter(t => t.tenantId === tenantId && t.status === 'active'),
 
     // Compliance
-    getComplianceHistory: (_tenantId: string) => DEMO_COMPLIANCE_HISTORY,
+    getComplianceHistory: (tenantId: string) => {
+        // Only return demo history for tenant-001. New companies have no history.
+        if (tenantId === 'tenant-001') return DEMO_COMPLIANCE_HISTORY;
+        return [];
+    },
     getComplianceByCategory: (tenantId: string) => {
-        const latest = DEMO_COMPLIANCE_HISTORY[DEMO_COMPLIANCE_HISTORY.length - 1];
+        const history = tenantId === 'tenant-001' ? DEMO_COMPLIANCE_HISTORY : [];
+        if (history.length === 0) {
+            return [
+                { category: 'Penal', score: 0, color: '#ef4444', icon: '⚖️' },
+                { category: 'Laboral', score: 0, color: '#3b82f6', icon: '👷' },
+                { category: 'Ambiental', score: 0, color: '#22c55e', icon: '🌿' },
+                { category: 'Seguridad', score: 0, color: '#f97316', icon: '🛡️' },
+            ];
+        }
+        const latest = history[history.length - 1];
         return [
             { category: 'Penal', score: latest.penal, color: '#ef4444', icon: '⚖️' },
             { category: 'Laboral', score: latest.laboral, color: '#3b82f6', icon: '👷' },

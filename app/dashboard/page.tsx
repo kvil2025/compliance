@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { BarChart3 as BarChartEmpty } from 'lucide-react';
 import { useTenant } from '@/contexts/TenantContext';
 import { DemoDataService } from '@/lib/demo-data';
 import { ComplianceCategory } from '@/types';
@@ -58,11 +59,25 @@ export default function DashboardPage() {
     if (!selectedTenant || !data) return null;
 
     const { stats } = data;
-    const complianceScore = selectedTenant.complianceScore ?? 72;
+    const complianceScore = selectedTenant.complianceScore ?? 0;
     const complianceColor = complianceScore >= 75 ? 'emerald' : complianceScore >= 50 ? 'amber' : 'red';
     const complianceTrend = data.complianceHistory.length >= 2
         ? data.complianceHistory[data.complianceHistory.length - 1].total - data.complianceHistory[data.complianceHistory.length - 2].total
         : 0;
+
+    // Detect if this is a new company with no data
+    const hasData = data.complianceHistory.length > 0 || stats.totalMeetings > 0 || stats.totalTasks > 0;
+
+    // Empty state component
+    const EmptyStateCard = ({ title, message }: { title?: string; message: string }) => (
+        <div className="flex flex-col items-center justify-center h-full min-h-[200px] text-center px-6">
+            <div className="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center mb-4">
+                <BarChartEmpty className="w-7 h-7 text-slate-300" />
+            </div>
+            {title && <p className="text-sm font-semibold text-slate-500 mb-1">{title}</p>}
+            <p className="text-xs text-slate-400 max-w-[220px]">{message}</p>
+        </div>
+    );
 
     // Pie chart colors
     const PIE_COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#f97316'];
@@ -243,87 +258,99 @@ export default function DashboardPage() {
                             <h2 className="text-lg font-bold text-slate-900">Evolución del Cumplimiento</h2>
                             <p className="text-sm text-slate-500">Últimos 6 meses por categoría</p>
                         </div>
-                        <div className="flex items-center gap-1 px-3 py-1.5 bg-emerald-50 text-emerald-700 rounded-full text-xs font-medium">
-                            <TrendingUp className="w-3.5 h-3.5" />
-                            +{complianceTrend}%
-                        </div>
+                        {hasData && (
+                            <div className="flex items-center gap-1 px-3 py-1.5 bg-emerald-50 text-emerald-700 rounded-full text-xs font-medium">
+                                <TrendingUp className="w-3.5 h-3.5" />
+                                +{complianceTrend}%
+                            </div>
+                        )}
                     </div>
                     <div className="h-64">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={data.complianceHistory} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
-                                <defs>
-                                    <linearGradient id="gradTotal" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
-                                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                                    </linearGradient>
-                                    <linearGradient id="gradPenal" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#ef4444" stopOpacity={0.1} />
-                                        <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                                <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                                <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                                <Tooltip
-                                    contentStyle={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', fontSize: '13px' }}
-                                    formatter={(value: number, name: string) => [`${value}%`, name === 'total' ? 'Total' : name === 'penal' ? 'Penal' : name === 'laboral' ? 'Laboral' : name === 'ambiental' ? 'Ambiental' : 'Seguridad']}
-                                />
-                                <Area type="monotone" dataKey="total" stroke="#3b82f6" strokeWidth={3} fill="url(#gradTotal)" />
-                                <Area type="monotone" dataKey="penal" stroke="#ef4444" strokeWidth={1.5} fill="url(#gradPenal)" strokeDasharray="4 4" />
-                                <Area type="monotone" dataKey="laboral" stroke="#8b5cf6" strokeWidth={1.5} fill="none" strokeDasharray="4 4" />
-                                <Area type="monotone" dataKey="ambiental" stroke="#22c55e" strokeWidth={1.5} fill="none" strokeDasharray="4 4" />
-                                <Area type="monotone" dataKey="seguridad" stroke="#f97316" strokeWidth={1.5} fill="none" strokeDasharray="4 4" />
-                            </AreaChart>
-                        </ResponsiveContainer>
+                        {data.complianceHistory.length > 0 ? (
+                            <ResponsiveContainer width="100%" height="100%">
+                                <AreaChart data={data.complianceHistory} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
+                                    <defs>
+                                        <linearGradient id="gradTotal" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
+                                            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                                        </linearGradient>
+                                        <linearGradient id="gradPenal" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#ef4444" stopOpacity={0.1} />
+                                            <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
+                                        </linearGradient>
+                                    </defs>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                                    <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                                    <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                                    <Tooltip
+                                        contentStyle={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', fontSize: '13px' }}
+                                        formatter={(value: number, name: string) => [`${value}%`, name === 'total' ? 'Total' : name === 'penal' ? 'Penal' : name === 'laboral' ? 'Laboral' : name === 'ambiental' ? 'Ambiental' : 'Seguridad']}
+                                    />
+                                    <Area type="monotone" dataKey="total" stroke="#3b82f6" strokeWidth={3} fill="url(#gradTotal)" />
+                                    <Area type="monotone" dataKey="penal" stroke="#ef4444" strokeWidth={1.5} fill="url(#gradPenal)" strokeDasharray="4 4" />
+                                    <Area type="monotone" dataKey="laboral" stroke="#8b5cf6" strokeWidth={1.5} fill="none" strokeDasharray="4 4" />
+                                    <Area type="monotone" dataKey="ambiental" stroke="#22c55e" strokeWidth={1.5} fill="none" strokeDasharray="4 4" />
+                                    <Area type="monotone" dataKey="seguridad" stroke="#f97316" strokeWidth={1.5} fill="none" strokeDasharray="4 4" />
+                                </AreaChart>
+                            </ResponsiveContainer>
+                        ) : (
+                            <EmptyStateCard message="Registra reuniones y actividades para ver la evolución del cumplimiento" />
+                        )}
                     </div>
                     {/* Legend */}
-                    <div className="flex flex-wrap items-center gap-4 mt-4 pt-4 border-t border-slate-100">
+                    {data.complianceHistory.length > 0 && <div className="flex flex-wrap items-center gap-4 mt-4 pt-4 border-t border-slate-100">
                         <div className="flex items-center gap-1.5"><div className="w-3 h-1 bg-blue-500 rounded-full" /><span className="text-xs text-slate-500">Total</span></div>
                         <div className="flex items-center gap-1.5"><div className="w-3 h-1 bg-red-500 rounded-full" /><span className="text-xs text-slate-500">Penal</span></div>
                         <div className="flex items-center gap-1.5"><div className="w-3 h-1 bg-purple-500 rounded-full" /><span className="text-xs text-slate-500">Laboral</span></div>
                         <div className="flex items-center gap-1.5"><div className="w-3 h-1 bg-green-500 rounded-full" /><span className="text-xs text-slate-500">Ambiental</span></div>
                         <div className="flex items-center gap-1.5"><div className="w-3 h-1 bg-orange-500 rounded-full" /><span className="text-xs text-slate-500">Seguridad</span></div>
-                    </div>
+                    </div>}
                 </div>
 
                 {/* Compliance by Category - Donut */}
                 <div className="bg-white rounded-2xl border border-slate-200/60 p-6 shadow-sm">
                     <h2 className="text-lg font-bold text-slate-900 mb-1">Por Categoría</h2>
                     <p className="text-sm text-slate-500 mb-4">Score actual por área</p>
-                    <div className="h-48">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                                <Pie
-                                    data={data.complianceByCategory}
-                                    cx="50%"
-                                    cy="50%"
-                                    innerRadius={55}
-                                    outerRadius={80}
-                                    dataKey="score"
-                                    nameKey="category"
-                                    paddingAngle={4}
-                                    strokeWidth={0}
-                                >
-                                    {data.complianceByCategory.map((entry, i) => (
-                                        <Cell key={i} fill={entry.color} />
-                                    ))}
-                                </Pie>
-                                <Tooltip contentStyle={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', fontSize: '13px' }} formatter={(value: number) => [`${value}%`]} />
-                            </PieChart>
-                        </ResponsiveContainer>
-                    </div>
-                    <div className="space-y-2.5 mt-2">
-                        {data.complianceByCategory.map((cat) => (
-                            <div key={cat.category} className="flex items-center gap-3">
-                                <span className="text-lg">{cat.icon}</span>
-                                <span className="text-sm text-slate-700 flex-1">{cat.category}</span>
-                                <div className="w-20 h-2 bg-slate-100 rounded-full overflow-hidden">
-                                    <div className="h-full rounded-full transition-all duration-700" style={{ width: `${cat.score}%`, backgroundColor: cat.color }} />
-                                </div>
-                                <span className="text-sm font-semibold text-slate-900 w-10 text-right">{cat.score}%</span>
+                    {data.complianceByCategory.some(c => c.score > 0) ? (
+                        <>
+                            <div className="h-48">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <PieChart>
+                                        <Pie
+                                            data={data.complianceByCategory}
+                                            cx="50%"
+                                            cy="50%"
+                                            innerRadius={55}
+                                            outerRadius={80}
+                                            dataKey="score"
+                                            nameKey="category"
+                                            paddingAngle={4}
+                                            strokeWidth={0}
+                                        >
+                                            {data.complianceByCategory.map((entry, i) => (
+                                                <Cell key={i} fill={entry.color} />
+                                            ))}
+                                        </Pie>
+                                        <Tooltip contentStyle={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', fontSize: '13px' }} formatter={(value: number) => [`${value}%`]} />
+                                    </PieChart>
+                                </ResponsiveContainer>
                             </div>
-                        ))}
-                    </div>
+                            <div className="space-y-2.5 mt-2">
+                                {data.complianceByCategory.map((cat) => (
+                                    <div key={cat.category} className="flex items-center gap-3">
+                                        <span className="text-lg">{cat.icon}</span>
+                                        <span className="text-sm text-slate-700 flex-1">{cat.category}</span>
+                                        <div className="w-20 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                            <div className="h-full rounded-full transition-all duration-700" style={{ width: `${cat.score}%`, backgroundColor: cat.color }} />
+                                        </div>
+                                        <span className="text-sm font-semibold text-slate-900 w-10 text-right">{cat.score}%</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </>
+                    ) : (
+                        <EmptyStateCard message="Completa la evaluación de brechas para ver los scores por categoría" />
+                    )}
                 </div>
             </div>
 
@@ -345,7 +372,7 @@ export default function DashboardPage() {
                         </div>
                     </div>
                     <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-                        {data.risks.map((risk) => {
+                        {data.risks.length > 0 ? data.risks.map((risk) => {
                             const colors = getRiskColor(risk.level);
                             return (
                                 <div key={risk.id} className={`p-4 ${colors.bg} hover:brightness-95 transition-all`}>
@@ -367,7 +394,12 @@ export default function DashboardPage() {
                                     </div>
                                 </div>
                             );
-                        })}
+                        }) : (
+                            <div className="p-8 text-center">
+                                <Shield className="w-8 h-8 text-emerald-300 mx-auto mb-2" />
+                                <p className="text-sm text-slate-400">Sin alertas registradas</p>
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -376,19 +408,23 @@ export default function DashboardPage() {
                     <h2 className="text-lg font-bold text-slate-900 mb-1">Distribución de Tareas</h2>
                     <p className="text-sm text-slate-500 mb-4">Por categoría de compliance</p>
                     <div className="h-52">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={data.taskDistribution} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                                <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                                <YAxis tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                                <Tooltip contentStyle={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', fontSize: '13px' }} />
-                                <Bar dataKey="value" name="Tareas" radius={[8, 8, 0, 0]} barSize={40}>
-                                    {data.taskDistribution.map((entry, i) => (
-                                        <Cell key={i} fill={entry.color} />
-                                    ))}
-                                </Bar>
-                            </BarChart>
-                        </ResponsiveContainer>
+                        {data.taskDistribution.some(t => t.value > 0) ? (
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={data.taskDistribution} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                                    <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                                    <YAxis tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                                    <Tooltip contentStyle={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', fontSize: '13px' }} />
+                                    <Bar dataKey="value" name="Tareas" radius={[8, 8, 0, 0]} barSize={40}>
+                                        {data.taskDistribution.map((entry, i) => (
+                                            <Cell key={i} fill={entry.color} />
+                                        ))}
+                                    </Bar>
+                                </BarChart>
+                            </ResponsiveContainer>
+                        ) : (
+                            <EmptyStateCard message="Las tareas generadas en reuniones aparecerán aquí distribuidas por categoría" />
+                        )}
                     </div>
 
                     {/* Task Status Summary */}
@@ -424,30 +460,38 @@ export default function DashboardPage() {
                         Ver todas <ArrowRight className="w-4 h-4" />
                     </Link>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {data.trainings.slice(0, 6).map((training) => {
-                        const progress = Math.round((training.completedParticipants / training.totalParticipants) * 100);
-                        const categoryColors: Record<string, string> = {
-                            [ComplianceCategory.PENAL]: 'border-l-red-500 bg-red-50/30',
-                            [ComplianceCategory.LABORAL]: 'border-l-blue-500 bg-blue-50/30',
-                            [ComplianceCategory.MEDIOAMBIENTAL]: 'border-l-green-500 bg-green-50/30',
-                            [ComplianceCategory.SEGURIDAD]: 'border-l-orange-500 bg-orange-50/30',
-                        };
-                        return (
-                            <div key={training.id} className={`border-l-4 rounded-xl p-4 ${categoryColors[training.category] || 'border-l-slate-300'}`}>
-                                <h4 className="text-sm font-semibold text-slate-900 mb-2 line-clamp-1">{training.title}</h4>
-                                <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
-                                    <span>{training.completedParticipants}/{training.totalParticipants} participantes</span>
-                                    <span className="font-semibold text-slate-900">{progress}%</span>
+                {data.trainings.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {data.trainings.slice(0, 6).map((training) => {
+                            const progress = Math.round((training.completedParticipants / training.totalParticipants) * 100);
+                            const categoryColors: Record<string, string> = {
+                                [ComplianceCategory.PENAL]: 'border-l-red-500 bg-red-50/30',
+                                [ComplianceCategory.LABORAL]: 'border-l-blue-500 bg-blue-50/30',
+                                [ComplianceCategory.MEDIOAMBIENTAL]: 'border-l-green-500 bg-green-50/30',
+                                [ComplianceCategory.SEGURIDAD]: 'border-l-orange-500 bg-orange-50/30',
+                            };
+                            return (
+                                <div key={training.id} className={`border-l-4 rounded-xl p-4 ${categoryColors[training.category] || 'border-l-slate-300'}`}>
+                                    <h4 className="text-sm font-semibold text-slate-900 mb-2 line-clamp-1">{training.title}</h4>
+                                    <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
+                                        <span>{training.completedParticipants}/{training.totalParticipants} participantes</span>
+                                        <span className="font-semibold text-slate-900">{progress}%</span>
+                                    </div>
+                                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                        <div className={`h-full rounded-full transition-all duration-700 ${progress >= 80 ? 'bg-emerald-500' : progress >= 50 ? 'bg-blue-500' : 'bg-amber-500'
+                                            }`} style={{ width: `${progress}%` }} />
+                                    </div>
                                 </div>
-                                <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                    <div className={`h-full rounded-full transition-all duration-700 ${progress >= 80 ? 'bg-emerald-500' : progress >= 50 ? 'bg-blue-500' : 'bg-amber-500'
-                                        }`} style={{ width: `${progress}%` }} />
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <div className="text-center py-8">
+                        <GraduationCap className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                        <p className="text-sm text-slate-400">Sin capacitaciones programadas aún</p>
+                        <p className="text-xs text-slate-300 mt-1">Accede a la Academia para crear programas de formación</p>
+                    </div>
+                )}
             </div>
 
             {/* ═══ ROW 6: Activity + Quick Actions + Modules ═══ */}
@@ -458,7 +502,7 @@ export default function DashboardPage() {
                         <h2 className="text-lg font-bold text-slate-900">Actividad Reciente</h2>
                     </div>
                     <div className="divide-y divide-slate-100">
-                        {data.recentActivity.map((activity) => (
+                        {data.recentActivity.length > 0 ? data.recentActivity.map((activity) => (
                             <div key={activity.id} className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors">
                                 <div className="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
                                     {getActivityIcon(activity.type)}
@@ -471,7 +515,12 @@ export default function DashboardPage() {
                                     {formatTimeAgo(activity.timestamp)}
                                 </span>
                             </div>
-                        ))}
+                        )) : (
+                            <div className="p-8 text-center">
+                                <Clock className="w-8 h-8 text-slate-200 mx-auto mb-2" />
+                                <p className="text-sm text-slate-400">Sin actividad registrada aún</p>
+                            </div>
+                        )}
                     </div>
                 </div>
 
