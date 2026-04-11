@@ -195,6 +195,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const signOut = async () => {
         try {
             if (demoMode) {
+                // 🍪 Limpiar cookie de sesión demo
+                if (typeof document !== 'undefined') {
+                    document.cookie = 'demo_session=; path=/; max-age=0';
+                }
                 setDemoMode(false);
                 setUser(null);
                 setUserProfile(null);
@@ -231,6 +235,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             createdAt: new Date(),
             updatedAt: new Date(),
         };
+
+        // 🍪 Setear cookie para que el middleware permita el acceso
+        if (typeof document !== 'undefined') {
+            document.cookie = 'demo_session=1; path=/; SameSite=Strict; max-age=3600';
+        }
 
         setDemoMode(true);
         setUser(mockUser);
