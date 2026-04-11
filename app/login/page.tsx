@@ -7,17 +7,20 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Chrome, AlertTriangle, ArrowLeft } from 'lucide-react';
 import ElguetaLogo, { ElguetaIcon } from '@/components/ElguetaLogo';
 import Link from 'next/link';
+import DemoLeadModal from '@/components/DemoLeadModal';
 
 export default function LoginPage() {
-    const { user, loading, signInWithGoogle, authError } = useAuth();
+    const { user, loading, signInWithGoogle, authError, enableDemoMode, demoMode } = useAuth();
     const router = useRouter();
     const [isSigningIn, setIsSigningIn] = useState(false);
+    const [isDemoModalOpen, setIsDemoModalOpen] = useState(false);
 
     useEffect(() => {
-        if (user && !loading) {
+        // Solo redirigir automáticamente si NO es modo demo
+        if (user && !loading && !demoMode) {
             router.push('/dashboard');
         }
-    }, [user, loading, router]);
+    }, [user, loading, router, demoMode]);
 
     const handleGoogleSignIn = async () => {
         try {
@@ -147,6 +150,24 @@ export default function LoginPage() {
                             )}
                         </button>
 
+                        {/* Divider */}
+                        <div className="my-8 flex items-center gap-4">
+                            <div className="flex-1 h-px bg-slate-200" />
+                            <span className="text-xs text-slate-400 font-medium">o</span>
+                            <div className="flex-1 h-px bg-slate-200" />
+                        </div>
+
+                        {/* Demo access */}
+                        <button
+                            onClick={() => setIsDemoModalOpen(true)}
+                            className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 
+                                     bg-[#1B2B4B] text-white rounded-2xl text-sm font-semibold
+                                     hover:bg-[#142038] transition-all hover:-translate-y-0.5 active:translate-y-0
+                                     shadow-lg shadow-[#1B2B4B]/20"
+                        >
+                            Acceder al Demo
+                        </button>
+
                         {/* Info */}
                         <div className="mt-8 text-center">
                             <p className="text-xs text-slate-400">
@@ -163,6 +184,17 @@ export default function LoginPage() {
                     </motion.div>
                 </div>
             </div>
+
+            {/* Lead Capture Modal */}
+            <DemoLeadModal
+                isOpen={isDemoModalOpen}
+                onClose={() => setIsDemoModalOpen(false)}
+                onSuccess={() => {
+                    setIsDemoModalOpen(false);
+                    enableDemoMode();
+                    router.push('/empresas');
+                }}
+            />
         </div>
     );
 }

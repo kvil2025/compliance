@@ -123,9 +123,18 @@ service cloud.firestore {
     // DEMO REQUESTS (public lead capture form)
     // ═══════════════════════════════════════════════════════
     match /demo_requests/{requestId} {
-      // Anyone can submit a demo request (public form)
-      allow create: if true;
-      // Only super admins can read, update or delete requests
+      // Permitir crear solo si el documento tiene los campos requeridos
+      // y los strings no son excesivamente largos (anti-spam)
+      allow create: if
+        request.resource.data.keys().hasAll(['name', 'email', 'timestamp']) &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() >= 2 &&
+        request.resource.data.name.size() <= 100 &&
+        request.resource.data.email is string &&
+        request.resource.data.email.size() >= 5 &&
+        request.resource.data.email.size() <= 200 &&
+        (!('company' in request.resource.data) || request.resource.data.company.size() <= 200);
+      // Solo super admins pueden leer, modificar o eliminar solicitudes
       allow read, update, delete: if isSuperAdmin();
     }
 
