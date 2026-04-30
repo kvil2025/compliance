@@ -1,6 +1,9 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { collection, query, getDocs, doc, setDoc, deleteDoc, serverTimestamp, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { toast } from '@/lib/toast';
 import { Course, CourseModule, DEFAULT_COURSES, generateId, extractYouTubeId } from '@/lib/academia-data';
 import { ComplianceCategory } from '@/types';
 
@@ -76,23 +79,51 @@ export function AcademiaProvider({ children }: { children: ReactNode }) {
     const [courses, setCourses] = useState<Course[]>(DEFAULT_COURSES);
     const [loading, setLoading] = useState(true);
 
-    // Load from localStorage on mount
+    // ✅ FIX: Cargar desde Firestore primero, localStorage como fallback
     useEffect(() => {
-        try {
-            const stored = localStorage.getItem(STORAGE_KEY);
-            if (stored) {
-                const parsed = deserializeCourses(stored);
-                if (Array.isArray(parsed) && parsed.length > 0) {
-                    setCourses(parsed);
+        async function loadCourses() {
+            try {
+                if (db) {
+                    const coursesRef = collection(db, 'courses');
+                    const snapshot = await getDocs(query(coursesRef));
+
+                    if (!snapshot.empty) {
+                        const firestoreCourses = snapshot.docs.map(d => {
+                            const data = d.data();
+                            return {
+                                ...data,
+                                id: d.id,
+                                startDate: data.startDate?.toDate?.() || new Date(data.startDate),
+                                dueDate: data.dueDate?.toDate?.() || new Date(data.dueDate),
+                            } as Course;
+                        });
+                        setCourses(firestoreCourses);
+                        setLoading(false);
+                        return;
+                    }
                 }
+            } catch (err) {
+                console.warn('Firestore unavailable for courses, trying localStorage:', err);
             }
-        } catch (err) {
-            console.warn('Error loading Academia data from localStorage:', err);
+
+            // Fallback: localStorage
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (stored) {
+                    const parsed = deserializeCourses(stored);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        setCourses(parsed);
+                    }
+                }
+            } catch (err) {
+                console.warn('Error loading Academia data from localStorage:', err);
+            }
+            setLoading(false);
         }
-        setLoading(false);
+        loadCourses();
     }, []);
 
-    // Persist to localStorage on change
+    // Persist to localStorage como cache local
     useEffect(() => {
         if (!loading) {
             try {
@@ -127,7 +158,18 @@ export function AcademiaProvider({ children }: { children: ReactNode }) {
             objectives: data.objectives.filter(o => o.trim() !== ''),
         };
 
+        // ✅ Persist to Firestore
+        if (db) {
+            setDoc(doc(db, 'courses', newCourse.id), {
+                ...newCourse,
+                startDate: new Date(data.startDate),
+                dueDate: new Date(data.dueDate),
+                createdAt: serverTimestamp(),
+            }).catch(err => console.error('Error saving course to Firestore:', err));
+        }
+
         setCourses(prev => [...prev, newCourse]);
+        toast.success(`Curso "${data.title}" creado`);
         return newCourse;
     }, []);
 
@@ -155,7 +197,13 @@ export function AcademiaProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const deleteCourse = useCallback((courseId: string) => {
+        // ✅ Delete from Firestore
+        if (db) {
+            deleteDoc(doc(db, 'courses', courseId))
+                .catch(err => console.error('Error deleting course from Firestore:', err));
+        }
         setCourses(prev => prev.filter(c => c.id !== courseId));
+        toast.success('Curso eliminado');
     }, []);
 
     const addModule = useCallback((courseId: string, data: ModuleFormData): CourseModule | null => {

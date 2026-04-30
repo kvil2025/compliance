@@ -3,7 +3,9 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useTenant } from '@/contexts/TenantContext';
 import { DemoDataService } from '@/lib/demo-data';
-import { generateAndDownloadReport, type PDFReportData } from '@/lib/pdf-generator';
+// ✅ FIX: Dynamic import — pdf-generator (36KB) se carga bajo demanda
+// No bloquea el Main Thread al cargar la página
+import type { PDFReportData } from '@/lib/pdf-generator';
 import {
     BarChart, Bar, PieChart, Pie, Cell,
     XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -152,9 +154,9 @@ export default function ReportesPage() {
 
     const handleGenerate = async () => {
         setGenerating(true);
-        // Small delay for UX feedback
-        await new Promise(r => setTimeout(r, 1200));
         try {
+            // ✅ FIX: Dynamic import — no bloquea Main Thread
+            const { generateAndDownloadReport } = await import('@/lib/pdf-generator');
             const pdfData = buildPDFData();
             generateAndDownloadReport(pdfData);
         } catch (err) {
@@ -164,8 +166,9 @@ export default function ReportesPage() {
         setPreviewOpen(true);
     };
 
-    const handleDownloadPDF = () => {
+    const handleDownloadPDF = async () => {
         try {
+            const { generateAndDownloadReport } = await import('@/lib/pdf-generator');
             const pdfData = buildPDFData();
             generateAndDownloadReport(pdfData);
         } catch (err) {

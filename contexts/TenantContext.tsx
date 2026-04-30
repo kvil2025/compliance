@@ -62,57 +62,26 @@ interface TenantContextType {
 }
 
 // ============================================
-// DEMO DATA (para funcionar sin Firebase)
+// DEMO DATA
+// ✅ FIX: Los datos demo con PII ahora están en /api/demo-data (server-side)
+// Solo se cargan bajo demanda, no se incluyen en el bundle JS
 // ============================================
 
-const DEMO_TENANTS: Tenant[] = [
-    {
-        id: 'tenant-001',
-        name: 'Minera Los Andes SpA',
-        rut: '76.543.210-K',
-        industry: 'Minería',
-        address: 'Av. Alameda 1234, Of. 501',
-        city: 'Santiago',
-        region: 'Metropolitana',
-        contactPerson: 'Romina Ulloa',
-        contactEmail: 'romina.ulloa@mineralosandes.cl',
-        contactPhone: '+56 9 8765 4321',
-        legalRepName: 'Carlos Mendoza Ríos',
-        legalRepRut: '12.345.678-9',
-        status: 'active',
-        subscription: 'professional',
-        complianceScore: 72,
-        totalEmployees: 145,
-        activeTrainings: 8,
-        meetingsCount: 14,
-        createdAt: new Date('2025-03-15'),
-        createdBy: 'system',
-        updatedAt: new Date('2026-02-01'),
-    },
-    {
-        id: 'tenant-002',
-        name: 'Constructora Sur Ltda.',
-        rut: '77.890.123-4',
-        industry: 'Construcción',
-        address: 'Calle O\'Higgins 567',
-        city: 'Concepción',
-        region: 'Biobío',
-        contactPerson: 'Pedro Soto Vargas',
-        contactEmail: 'psoto@constructorasur.cl',
-        contactPhone: '+56 9 1234 5678',
-        legalRepName: 'Ana María López',
-        legalRepRut: '10.987.654-3',
-        status: 'active',
-        subscription: 'enterprise',
-        complianceScore: 45,
-        totalEmployees: 320,
-        activeTrainings: 3,
-        meetingsCount: 6,
-        createdAt: new Date('2025-06-20'),
-        createdBy: 'system',
-        updatedAt: new Date('2026-01-28'),
-    },
-];
+async function fetchDemoTenants(): Promise<Tenant[]> {
+    try {
+        const res = await fetch('/api/demo-data?type=tenants');
+        if (!res.ok) throw new Error('Failed to fetch demo data');
+        const data = await res.json();
+        return (data.tenants || []).map((t: any) => ({
+            ...t,
+            createdAt: new Date(t.createdAt),
+            updatedAt: new Date(t.updatedAt),
+        }));
+    } catch (err) {
+        console.warn('Could not fetch demo tenants from API:', err);
+        return [];
+    }
+}
 
 // ============================================
 // CONTEXT
@@ -121,7 +90,7 @@ const DEMO_TENANTS: Tenant[] = [
 const TenantContext = createContext<TenantContextType | undefined>(undefined);
 
 export function TenantProvider({ children }: { children: ReactNode }) {
-    const [tenants, setTenants] = useState<Tenant[]>(DEMO_TENANTS);
+    const [tenants, setTenants] = useState<Tenant[]>([]);
     const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -158,13 +127,15 @@ export function TenantProvider({ children }: { children: ReactNode }) {
                     })) as Tenant[];
                     setTenants(firestoreTenants);
                 } else {
-                    // Si Firestore está vacío, usar demo data
-                    setTenants(DEMO_TENANTS);
+                    // ✅ FIX: Cargar demo data desde API server-side
+                    const demoTenants = await fetchDemoTenants();
+                    setTenants(demoTenants);
                 }
             }
         } catch (err) {
             console.warn('Using demo tenants (Firestore unavailable):', err);
-            setTenants(DEMO_TENANTS);
+            const demoTenants = await fetchDemoTenants();
+            setTenants(demoTenants);
         } finally {
             setLoading(false);
         }
