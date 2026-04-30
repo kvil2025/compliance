@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTenant } from '@/contexts/TenantContext';
 import { useAcademia, CourseFormData, ModuleFormData } from '@/contexts/AcademiaContext';
-import { Course, CourseModule, CATEGORY_LABELS, CATEGORY_COLORS, THUMBNAIL_OPTIONS, extractYouTubeId } from '@/lib/academia-data';
+import { Course, DemoModule, CATEGORY_LABELS, CATEGORY_COLORS, THUMBNAIL_OPTIONS, extractYouTubeId } from '@/lib/academia-data';
 import { ComplianceCategory } from '@/types';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -87,7 +87,7 @@ export default function AcademiaAdminPage() {
 
     // Module form state
     const [showModuleForm, setShowModuleForm] = useState<string | null>(null); // courseId
-    const [editingModule, setEditingModule] = useState<CourseModule | null>(null);
+    const [editingModule, setEditingModule] = useState<DemoModule | null>(null);
     const [moduleForm, setModuleForm] = useState<ModuleFormData>(EMPTY_MODULE_FORM);
 
     // Confirmation dialog
@@ -158,7 +158,7 @@ export default function AcademiaAdminPage() {
         setShowModuleForm(courseId);
     };
 
-    const openEditModule = (courseId: string, mod: CourseModule) => {
+    const openEditModule = (courseId: string, mod: DemoModule) => {
         setEditingModule(mod);
         setModuleForm({
             title: mod.title,

@@ -85,9 +85,60 @@ service cloud.firestore {
 
     // ═══════════════════════════════════════════════════════
     // TRAININGS (academia/capacitaciones)
-    // ✅ FIX: Ahora valida tenantId en TODAS las operaciones
     // ═══════════════════════════════════════════════════════
     match /trainings/{trainingId} {
+      allow read: if isAuthenticated() &&
+        (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminOfTenant(request.resource.data.tenantId);
+      allow update: if isAdminOfTenant(resource.data.tenantId);
+      allow delete: if isSuperAdmin();
+
+      // ✅ 3NF: Subcollection for participants (extracted from Training.participants[])
+      match /participants/{participantId} {
+        allow read: if isAuthenticated() &&
+          (belongsToTenant(get(/databases/$(database)/documents/trainings/$(trainingId)).data.tenantId) || isSuperAdmin());
+        allow create, update: if isAdminOfTenant(get(/databases/$(database)/documents/trainings/$(trainingId)).data.tenantId);
+        allow delete: if isSuperAdmin();
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // COURSES (academia — cursos e-learning)
+    // ✅ 3NF: NEW — was missing rules entirely, now tenant-isolated
+    // ═══════════════════════════════════════════════════════
+    match /courses/{courseId} {
+      allow read: if isAuthenticated() &&
+        (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminOfTenant(request.resource.data.tenantId);
+      allow update: if isAdminOfTenant(resource.data.tenantId);
+      allow delete: if isAdminOfTenant(resource.data.tenantId);
+
+      // ✅ 3NF: Subcollection for modules (extracted from Course.modules[])
+      match /modules/{moduleId} {
+        allow read: if isAuthenticated() &&
+          (belongsToTenant(get(/databases/$(database)/documents/courses/$(courseId)).data.tenantId) || isSuperAdmin());
+        allow create, update, delete: if isAdminOfTenant(get(/databases/$(database)/documents/courses/$(courseId)).data.tenantId);
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // TASKS (tareas de cumplimiento)
+    // ✅ 3NF: NEW — standalone collection (was embedded in NextStep + DemoTask)
+    // ═══════════════════════════════════════════════════════
+    match /tasks/{taskId} {
+      allow read: if isAuthenticated() &&
+        (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminOfTenant(request.resource.data.tenantId);
+      allow update: if isAuthenticated() &&
+        (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow delete: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // RISKS (riesgos de cumplimiento)
+    // ✅ 3NF: NEW — replaces DemoDataService.getRisks()
+    // ═══════════════════════════════════════════════════════
+    match /risks/{riskId} {
       allow read: if isAuthenticated() &&
         (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
       allow create: if isAdminOfTenant(request.resource.data.tenantId);
@@ -96,8 +147,33 @@ service cloud.firestore {
     }
 
     // ═══════════════════════════════════════════════════════
+    // COMPLIANCE SNAPSHOTS (métricas mensuales)
+    // ✅ 3NF: NEW — replaces Tenant.complianceScore + hardcoded history
+    // ═══════════════════════════════════════════════════════
+    match /compliance_snapshots/{snapshotId} {
+      allow read: if isAuthenticated() &&
+        (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      // Only system or super admin can create/update snapshots
+      allow create, update: if isSuperAdmin();
+      allow delete: if false;
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // ENROLLMENTS (progreso de usuarios en cursos)
+    // ✅ 3NF: NEW — replaces localStorage course progress
+    // ═══════════════════════════════════════════════════════
+    match /enrollments/{enrollmentId} {
+      allow read: if isAuthenticated() &&
+        (isOwner(resource.data.userId) || belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAuthenticated() &&
+        isOwner(request.resource.data.userId);
+      allow update: if isAuthenticated() &&
+        isOwner(resource.data.userId);
+      allow delete: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
     // ONBOARDING CHECKLISTS
-    // ✅ FIX: Ahora valida tenantId en TODAS las operaciones
     // ═══════════════════════════════════════════════════════
     match /onboarding_checklists/{checklistId} {
       allow read: if isAuthenticated() &&
@@ -109,7 +185,6 @@ service cloud.firestore {
 
     // ═══════════════════════════════════════════════════════
     // MEETINGS (bitácora)
-    // ✅ FIX: Ahora valida tenantId en TODAS las operaciones
     // ═══════════════════════════════════════════════════════
     match /meetings/{meetingId} {
       allow read: if isAuthenticated() &&
@@ -121,7 +196,6 @@ service cloud.firestore {
 
     // ═══════════════════════════════════════════════════════
     // REPORTS
-    // ✅ FIX: Ahora valida tenantId en TODAS las operaciones
     // ═══════════════════════════════════════════════════════
     match /reports/{reportId} {
       allow read: if isAuthenticated() &&
@@ -133,7 +207,6 @@ service cloud.firestore {
 
     // ═══════════════════════════════════════════════════════
     // CERTIFICATES
-    // ✅ FIX: Ahora valida tenantId en TODAS las operaciones
     // ═══════════════════════════════════════════════════════
     match /certificates/{certId} {
       allow read: if isAuthenticated() &&
@@ -144,8 +217,17 @@ service cloud.firestore {
     }
 
     // ═══════════════════════════════════════════════════════
+    // NOTIFICATIONS
+    // ═══════════════════════════════════════════════════════
+    match /notifications/{notifId} {
+      allow read: if isAuthenticated() && isOwner(resource.data.userId);
+      allow create: if isSuperAdmin();
+      allow update: if isAuthenticated() && isOwner(resource.data.userId);
+      allow delete: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
     // AUDIT LOGS (inmutable — nadie puede editar ni borrar)
-    // ✅ NUEVO: Sistema de trazabilidad
     // ═══════════════════════════════════════════════════════
     match /audit_logs/{logId} {
       allow create: if isAuthenticated();
@@ -158,8 +240,6 @@ service cloud.firestore {
     // DEMO REQUESTS (public lead capture form)
     // ═══════════════════════════════════════════════════════
     match /demo_requests/{requestId} {
-      // Permitir crear solo si el documento tiene los campos requeridos
-      // y los strings no son excesivamente largos (anti-spam)
       allow create: if
         request.resource.data.keys().hasAll(['name', 'email', 'timestamp']) &&
         request.resource.data.name is string &&
@@ -169,7 +249,6 @@ service cloud.firestore {
         request.resource.data.email.size() >= 5 &&
         request.resource.data.email.size() <= 200 &&
         (!('company' in request.resource.data) || request.resource.data.company.size() <= 200);
-      // Solo super admins pueden leer, modificar o eliminar solicitudes
       allow read, update, delete: if isSuperAdmin();
     }
 

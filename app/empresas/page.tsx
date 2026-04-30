@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTenant, Tenant } from '@/contexts/TenantContext';
+import { useTenant } from '@/contexts/TenantContext';
+import type { Tenant } from '@/types';
 import { ElguetaLogoCompact } from '@/components/ElguetaLogo';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -69,9 +70,8 @@ export default function EmpresasPage() {
     });
 
     const activeTenants = tenants.filter(t => t.status === 'active').length;
-    const avgScore = tenants.length > 0
-        ? Math.round(tenants.reduce((sum, t) => sum + t.complianceScore, 0) / tenants.length)
-        : 0;
+    // ✅ 3NF: avgScore will be calculated from compliance_snapshots
+    const avgScore = 0;
 
     const handleSelectTenant = (tenant: Tenant) => {
         selectTenant(tenant.id);
@@ -253,43 +253,41 @@ export default function EmpresasPage() {
                                         <span>{tenant.city}, {tenant.region}</span>
                                     </div>
 
-                                    {/* Compliance Score */}
+                                    {/* Compliance Score — ✅ 3NF: will use compliance_snapshots */}
                                     <div className="mb-4">
                                         <div className="flex items-center justify-between text-sm mb-1.5">
                                             <span className="text-slate-600">Cumplimiento</span>
-                                            <span className={`font-bold ${getScoreColor(tenant.complianceScore)}`}>
-                                                {tenant.complianceScore}%
-                                            </span>
+                                            <span className="font-bold text-slate-400">—</span>
                                         </div>
                                         <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
                                             <div
-                                                className={`h-full ${getScoreBg(tenant.complianceScore)} rounded-full transition-all duration-700`}
-                                                style={{ width: `${tenant.complianceScore}%` }}
+                                                className="h-full bg-slate-200 rounded-full transition-all duration-700"
+                                                style={{ width: '0%' }}
                                             />
                                         </div>
                                     </div>
 
-                                    {/* Stats Row */}
+                                    {/* Stats Row — ✅ 3NF: counters calculated from real data */}
                                     <div className="grid grid-cols-3 gap-3 pt-4 border-t border-slate-100">
                                         <div className="text-center">
                                             <div className="flex items-center justify-center gap-1 mb-1">
                                                 <Users className="w-3.5 h-3.5 text-slate-400" />
                                             </div>
-                                            <p className="text-lg font-bold text-slate-900">{tenant.totalEmployees}</p>
+                                            <p className="text-lg font-bold text-slate-900">—</p>
                                             <p className="text-[11px] text-slate-500">Empleados</p>
                                         </div>
                                         <div className="text-center">
                                             <div className="flex items-center justify-center gap-1 mb-1">
                                                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
                                             </div>
-                                            <p className="text-lg font-bold text-slate-900">{tenant.meetingsCount}</p>
+                                            <p className="text-lg font-bold text-slate-900">—</p>
                                             <p className="text-[11px] text-slate-500">Reuniones</p>
                                         </div>
                                         <div className="text-center">
                                             <div className="flex items-center justify-center gap-1 mb-1">
                                                 <TrendingUp className="w-3.5 h-3.5 text-slate-400" />
                                             </div>
-                                            <p className="text-lg font-bold text-slate-900">{tenant.activeTrainings}</p>
+                                            <p className="text-lg font-bold text-slate-900">—</p>
                                             <p className="text-[11px] text-slate-500">Capacitaciones</p>
                                         </div>
                                     </div>

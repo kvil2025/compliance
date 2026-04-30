@@ -4,8 +4,10 @@ import { createContext, useContext, useState, useEffect, useCallback, ReactNode 
 import { collection, query, getDocs, doc, setDoc, deleteDoc, serverTimestamp, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { toast } from '@/lib/toast';
-import { Course, CourseModule, DEFAULT_COURSES, generateId, extractYouTubeId } from '@/lib/academia-data';
-import { ComplianceCategory } from '@/types';
+import type { ComplianceCategory } from '@/types';
+import type { Course, DemoModule } from '@/lib/academia-data';
+import { DEFAULT_COURSES, generateId, extractYouTubeId } from '@/lib/academia-data';
+import { useTenant } from './TenantContext';
 
 // ═══════════════════════════════════════════════════════
 // TYPES
@@ -41,7 +43,7 @@ interface AcademiaContextType {
     addCourse: (data: CourseFormData) => Course;
     updateCourse: (courseId: string, data: Partial<CourseFormData>) => void;
     deleteCourse: (courseId: string) => void;
-    addModule: (courseId: string, data: ModuleFormData) => CourseModule | null;
+    addModule: (courseId: string, data: ModuleFormData) => DemoModule | null;
     updateModule: (courseId: string, moduleId: string, data: Partial<ModuleFormData>) => void;
     deleteModule: (courseId: string, moduleId: string) => void;
     reorderModules: (courseId: string, fromIndex: number, toIndex: number) => void;
@@ -78,6 +80,16 @@ const STORAGE_KEY = 'compliance-pro-academia-courses';
 export function AcademiaProvider({ children }: { children: ReactNode }) {
     const [courses, setCourses] = useState<Course[]>(DEFAULT_COURSES);
     const [loading, setLoading] = useState(true);
+    
+    // ✅ 3NF: Get current tenant for isolation
+    let currentTenantId = 'demo-tenant';
+    try {
+        // eslint-disable-next-line react-hooks/rules-of-hooks
+        const { selectedTenant } = useTenant();
+        if (selectedTenant?.id) currentTenantId = selectedTenant.id;
+    } catch {
+        // TenantProvider may not be available in some contexts
+    }
 
     // ✅ FIX: Cargar desde Firestore primero, localStorage como fallback
     useEffect(() => {
@@ -85,7 +97,11 @@ export function AcademiaProvider({ children }: { children: ReactNode }) {
             try {
                 if (db) {
                     const coursesRef = collection(db, 'courses');
-                    const snapshot = await getDocs(query(coursesRef));
+                    // ✅ 3NF: Filter by tenantId for multi-tenant isolation
+                    const snapshot = await getDocs(query(
+                        coursesRef,
+                        where('tenantId', '==', currentTenantId)
+                    ));
 
                     if (!snapshot.empty) {
                         const firestoreCourses = snapshot.docs.map(d => {
@@ -156,15 +172,21 @@ export function AcademiaProvider({ children }: { children: ReactNode }) {
             startDate: new Date(data.startDate),
             dueDate: new Date(data.dueDate),
             objectives: data.objectives.filter(o => o.trim() !== ''),
+            // ✅ 3NF: Required fields from unified type
+            tenantId: currentTenantId,
+            createdAt: new Date(),
+            updatedAt: new Date(),
         };
 
-        // ✅ Persist to Firestore
+        // ✅ 3NF: Persist to Firestore with tenantId
         if (db) {
             setDoc(doc(db, 'courses', newCourse.id), {
                 ...newCourse,
+                tenantId: currentTenantId,
                 startDate: new Date(data.startDate),
                 dueDate: new Date(data.dueDate),
                 createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
             }).catch(err => console.error('Error saving course to Firestore:', err));
         }
 
@@ -206,9 +228,9 @@ export function AcademiaProvider({ children }: { children: ReactNode }) {
         toast.success('Curso eliminado');
     }, []);
 
-    const addModule = useCallback((courseId: string, data: ModuleFormData): CourseModule | null => {
+    const addModule = useCallback((courseId: string, data: ModuleFormData): DemoModule | null => {
         const youtubeId = extractYouTubeId(data.youtubeUrl);
-        const newModule: CourseModule = {
+        const newModule: DemoModule = {
             id: generateId('mod'),
             title: data.title,
             description: data.description,
@@ -217,7 +239,7 @@ export function AcademiaProvider({ children }: { children: ReactNode }) {
             completed: false,
         };
 
-        let result: CourseModule | null = null;
+        let result: DemoModule | null = null;
         setCourses(prev => prev.map(course => {
             if (course.id !== courseId) return course;
             const updated = {

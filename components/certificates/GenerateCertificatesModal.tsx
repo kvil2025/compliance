@@ -13,14 +13,17 @@ import {
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
+// ✅ 3NF: participants now passed as prop (fetched from subcollection by caller)
 interface GenerateCertificatesModalProps {
     training: Training;
+    participants: TrainingParticipant[];
     onClose: () => void;
     onSuccess: () => void;
 }
 
 export function GenerateCertificatesModal({
     training,
+    participants,
     onClose,
     onSuccess,
 }: GenerateCertificatesModalProps) {
@@ -39,9 +42,9 @@ export function GenerateCertificatesModal({
         return labels[category];
     };
 
-    // Get participants who passed but don't have a certificate yet
-    const eligibleParticipants = training.participants.filter(
-        (p) => p.passed && !p.certificateIssued
+    // ✅ 3NF: participants come from prop (subcollection), not training doc
+    const eligibleParticipants = participants.filter(
+        (p: TrainingParticipant) => p.passed && !p.certificateIssued
     );
 
     const handleGenerateCertificates = async () => {
@@ -51,7 +54,7 @@ export function GenerateCertificatesModal({
         setProgress({ current: 0, total: eligibleParticipants.length });
 
         try {
-            const updatedParticipants = [...training.participants];
+            const updatedParticipants = [...participants];
 
             for (let i = 0; i < eligibleParticipants.length; i++) {
                 const participant = eligibleParticipants[i];
@@ -119,7 +122,7 @@ export function GenerateCertificatesModal({
             await downloadCertificatePDF(certificateRef.current, filename);
 
             // Update participant
-            const updatedParticipants = training.participants.map((p) =>
+            const updatedParticipants = participants.map((p: TrainingParticipant) =>
                 p.id === participant.id
                     ? {
                         ...p,

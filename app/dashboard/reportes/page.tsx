@@ -91,7 +91,11 @@ export default function ReportesPage() {
     if (!selectedTenant || !data) return null;
 
     const { stats } = data;
-    const complianceScore = selectedTenant.complianceScore ?? 0;
+    // ✅ 3NF: complianceScore derived, not stored on tenant
+    const complianceHistory = selectedTenant ? DemoDataService.getComplianceHistory(selectedTenant.id) : [];
+    const complianceScore = complianceHistory.length > 0
+        ? complianceHistory[complianceHistory.length - 1].total
+        : 0;
 
     const toggleSection = (key: string) => {
         setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }));

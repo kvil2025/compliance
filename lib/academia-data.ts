@@ -1,37 +1,29 @@
 import { ComplianceCategory } from '@/types';
+import type { Course as CoreCourse, CourseModule } from '@/types';
 
 // ═══════════════════════════════════════════════════════
-// TYPES
+// Re-export core types for backward compatibility
 // ═══════════════════════════════════════════════════════
 
-export interface CourseModule {
+export type { CourseModule } from '@/types';
+
+// Extended Course with inline modules for demo/legacy data
+// In production, modules live in subcollection courses/{id}/modules
+export interface DemoModule {
     id: string;
     title: string;
-    duration: number; // minutes
+    description: string;
+    duration: number;
     youtubeId: string;
     completed: boolean;
-    description: string;
+    order?: number;
 }
 
-export interface Course {
-    id: string;
-    title: string;
-    description: string;
-    category: ComplianceCategory;
-    thumbnail: string;
-    instructor: string;
-    instructorOrg: string;
-    totalDuration: number; // minutes
-    modules: CourseModule[];
+export interface Course extends CoreCourse {
+    modules: DemoModule[];
+    totalDuration: number;
     totalParticipants: number;
     completedParticipants: number;
-    rating: number;
-    mandatory: boolean;
-    status: 'active' | 'upcoming' | 'completed';
-    tags: string[];
-    startDate: Date;
-    dueDate: Date;
-    objectives?: string[];
 }
 
 // ═══════════════════════════════════════════════════════
@@ -89,8 +81,18 @@ export function generateId(prefix: string = 'id'): string {
 // DEMO COURSES
 // ═══════════════════════════════════════════════════════
 
+// Helper to add 3NF required fields to demo data
+function demoCourse(data: Omit<Course, 'tenantId' | 'createdAt' | 'updatedAt'>): Course {
+    return {
+        ...data,
+        tenantId: 'demo-tenant',
+        createdAt: new Date('2025-01-01'),
+        updatedAt: new Date('2026-01-01'),
+    };
+}
+
 export const DEFAULT_COURSES: Course[] = [
-    {
+    demoCourse({
         id: 'course-001',
         title: 'Ley Karin — Acoso Laboral y Violencia en el Trabajo',
         description: 'Capacitación obligatoria sobre la Ley 21.643 que modifica el Código del Trabajo en materia de prevención, investigación y sanción del acoso laboral, sexual y violencia en el trabajo.',
@@ -119,8 +121,8 @@ export const DEFAULT_COURSES: Course[] = [
             { id: 'mod-003', title: 'Protocolo de Denuncia', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Procedimiento paso a paso para realizar una denuncia de acoso o violencia.' },
             { id: 'mod-004', title: 'Rol del Empleador', duration: 15, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Obligaciones y responsabilidades del empleador ante situaciones de acoso.' },
         ],
-    },
-    {
+    }),
+    demoCourse({
         id: 'course-002',
         title: 'Modelo de Prevención de Delitos — Ley 20.393',
         description: 'Capacitación sobre responsabilidad penal de las personas jurídicas y el modelo de prevención de delitos. Incluye análisis de casos y mejores prácticas.',
@@ -150,8 +152,8 @@ export const DEFAULT_COURSES: Course[] = [
             { id: 'mod-008', title: 'Due Diligence', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Procesos de debida diligencia para terceros y proveedores.' },
             { id: 'mod-009', title: 'Caso Práctico', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Análisis de casos reales de responsabilidad penal empresarial.' },
         ],
-    },
-    {
+    }),
+    demoCourse({
         id: 'course-003',
         title: 'Prevención de Riesgos en Faena',
         description: 'Capacitación sobre prevención de riesgos laborales en operaciones mineras. Incluye uso de EPP, protocolos de emergencia y seguridad en espacios confinados.',
@@ -178,8 +180,8 @@ export const DEFAULT_COURSES: Course[] = [
             { id: 'mod-011', title: 'Protocolo de Emergencias', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Planes de evacuación y respuesta ante emergencias.' },
             { id: 'mod-012', title: 'Espacios Confinados', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Seguridad en trabajos dentro de espacios confinados.' },
         ],
-    },
-    {
+    }),
+    demoCourse({
         id: 'course-004',
         title: 'Gestión Ambiental — ISO 14001',
         description: 'Introducción a los sistemas de gestión ambiental bajo la norma ISO 14001.',
@@ -206,8 +208,8 @@ export const DEFAULT_COURSES: Course[] = [
             { id: 'mod-014', title: 'Aspectos Ambientales', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Identificación y evaluación de aspectos ambientales significativos.' },
             { id: 'mod-015', title: 'Reportes Ambientales', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Elaboración de informes ambientales según normativa.' },
         ],
-    },
-    {
+    }),
+    demoCourse({
         id: 'course-005',
         title: 'Ética Empresarial y Compliance',
         description: 'Curso avanzado sobre ética empresarial, gobierno corporativo y mejores prácticas de compliance para directivos y gerentes.',
@@ -234,5 +236,5 @@ export const DEFAULT_COURSES: Course[] = [
             { id: 'mod-017', title: 'Gobierno Corporativo', duration: 15, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Estructura de gobierno corporativo y su rol en compliance.' },
             { id: 'mod-018', title: 'Casos de Estudio', duration: 15, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Análisis de casos emblemáticos de compliance corporativo.' },
         ],
-    },
+    }),
 ];

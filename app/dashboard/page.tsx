@@ -59,7 +59,10 @@ export default function DashboardPage() {
     if (!selectedTenant || !data) return null;
 
     const { stats } = data;
-    const complianceScore = selectedTenant.complianceScore ?? 0;
+    // ✅ 3NF: complianceScore derived from compliance_snapshots, not stored on tenant
+    const complianceScore = data.complianceHistory.length > 0
+        ? data.complianceHistory[data.complianceHistory.length - 1].total
+        : 0;
     const complianceColor = complianceScore >= 75 ? 'emerald' : complianceScore >= 50 ? 'amber' : 'red';
     const complianceTrend = data.complianceHistory.length >= 2
         ? data.complianceHistory[data.complianceHistory.length - 1].total - data.complianceHistory[data.complianceHistory.length - 2].total

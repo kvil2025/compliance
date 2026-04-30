@@ -1,4 +1,143 @@
-// User & Authentication Types
+// ═══════════════════════════════════════════════════════════════
+// COMPLIANCE PRO — NORMALIZED TYPE SYSTEM (3NF)
+//
+// Source of truth for all data contracts.
+// Every interface here maps 1:1 to a Firestore collection or subcollection.
+//
+// Conventions:
+//   - All top-level docs have: id, tenantId, createdAt, updatedAt
+//   - Timestamps use Date in TS, Timestamp in Firestore
+//   - Denormalized counters REMOVED — use queries or compliance_snapshots
+//   - Arrays of primitives (string[]) OK for NoSQL
+//   - Arrays of objects → subcollection
+// ═══════════════════════════════════════════════════════════════
+
+// ─── ENUMS ─────────────────────────────────────────────────────
+
+export enum UserRole {
+    SUPER_ADMIN = 'super_admin', // Socios
+    ADMIN_CLIENT = 'admin_client', // Ej: Romina Ulloa
+    USER = 'user', // Trabajadores
+}
+
+export enum TenantStatus {
+    ACTIVE = 'active',
+    INACTIVE = 'inactive',
+    SUSPENDED = 'suspended',
+}
+
+export enum SubscriptionPlan {
+    BASIC = 'basic',
+    PROFESSIONAL = 'professional',
+    ENTERPRISE = 'enterprise',
+}
+
+export enum ComplianceCategory {
+    PENAL = 'penal',
+    LABORAL = 'laboral',
+    MEDIOAMBIENTAL = 'medioambiental',
+    SEGURIDAD = 'seguridad',
+}
+
+export enum MeetingStatus {
+    SCHEDULED = 'scheduled',
+    COMPLETED = 'completed',
+    CANCELLED = 'cancelled',
+}
+
+export enum TaskStatus {
+    PENDING = 'pending',
+    IN_PROGRESS = 'in_progress',
+    COMPLETED = 'completed',
+    OVERDUE = 'overdue',
+}
+
+export enum Priority {
+    HIGH = 'high',
+    MEDIUM = 'medium',
+    LOW = 'low',
+}
+
+export enum ChecklistStatus {
+    IN_PROGRESS = 'in_progress',
+    COMPLETED = 'completed',
+    ARCHIVED = 'archived',
+}
+
+export enum ItemStatus {
+    COMPLIANT = 'compliant',
+    NON_COMPLIANT = 'non_compliant',
+    PARTIAL = 'partial',
+    PENDING = 'pending',
+}
+
+export enum TrainingType {
+    INDUCTION = 'induction',
+    REFRESHER = 'refresher',
+    SPECIALIZED = 'specialized',
+    CERTIFICATION = 'certification',
+    WORKSHOP = 'workshop',
+}
+
+export enum TrainingModality {
+    IN_PERSON = 'in_person',
+    VIRTUAL = 'virtual',
+    HYBRID = 'hybrid',
+}
+
+export enum TrainingStatus {
+    SCHEDULED = 'scheduled',
+    IN_PROGRESS = 'in_progress',
+    COMPLETED = 'completed',
+    CANCELLED = 'cancelled',
+}
+
+export enum MaterialType {
+    PDF = 'pdf',
+    VIDEO = 'video',
+    PRESENTATION = 'presentation',
+    DOCUMENT = 'document',
+    LINK = 'link',
+}
+
+export enum AttachmentType {
+    PDF = 'pdf',
+    IMAGE = 'image',
+    DOCUMENT = 'document',
+    OTHER = 'other',
+}
+
+export enum EvidenceType {
+    DOCUMENT = 'document',
+    IMAGE = 'image',
+    VIDEO = 'video',
+    AUDIO = 'audio',
+    OTHER = 'other',
+}
+
+export enum ReportType {
+    MONTHLY = 'monthly',
+    QUARTERLY = 'quarterly',
+    ANNUAL = 'annual',
+    CUSTOM = 'custom',
+}
+
+export enum NotificationType {
+    MEETING_REMINDER = 'meeting_reminder',
+    REPORT_READY = 'report_ready',
+    CERTIFICATE_ISSUED = 'certificate_issued',
+    TASK_OVERDUE = 'task_overdue',
+}
+
+export enum RiskLevel {
+    CRITICAL = 'critical',
+    HIGH = 'high',
+    MEDIUM = 'medium',
+    LOW = 'low',
+}
+
+// ─── 1. USERS (Collection: users) ──────────────────────────────
+
 export interface User {
     uid: string;
     email: string;
@@ -21,87 +160,50 @@ export interface UserProfile {
     updatedAt: Date;
 }
 
-export enum UserRole {
-    SUPER_ADMIN = 'super_admin', // Socios
-    ADMIN_CLIENT = 'admin_client', // Ej: Romina Ulloa
-    USER = 'user', // Trabajadores
-}
+// ─── 2. TENANTS (Collection: tenants) ──────────────────────────
+// ✅ 3NF: Removed denormalized counters (complianceScore, totalEmployees,
+//         activeTrainings, meetingsCount) — now derived from queries
 
-// Tenant (Cliente) Types
 export interface Tenant {
     id: string;
     name: string;
-    rut: string;
+    rut: string;                    // 🔐 PII — encrypt at rest
     industry: string;
+    address: string;
+    city: string;
+    region: string;
+
+    // Contact
     contactPerson: string;
-    contactEmail: string;
-    contactPhone: string;
-    driveRootFolderId?: string;
-    createdAt: Date;
+    contactEmail: string;           // 🔐 PII
+    contactPhone: string;           // 🔐 PII
+
+    // Legal representative
+    legalRepName: string;
+    legalRepRut: string;            // 🔐 PII
+
+    // State
     status: TenantStatus;
     subscription: SubscriptionPlan;
-}
 
-export enum TenantStatus {
-    ACTIVE = 'active',
-    INACTIVE = 'inactive',
-    SUSPENDED = 'suspended',
-}
+    // Integrations
+    driveRootFolderId?: string;
+    logoUrl?: string;
 
-export enum SubscriptionPlan {
-    BASIC = 'basic',
-    PROFESSIONAL = 'professional',
-    ENTERPRISE = 'enterprise',
-}
-
-// Onboarding Types
-export interface OnboardingChecklist {
-    id: string;
-    tenantId: string;
+    // Metadata
     createdAt: Date;
+    createdBy: string;
     updatedAt: Date;
-    status: ChecklistStatus;
-    items: ChecklistItem[];
-    completionPercentage: number;
 }
 
-export interface ChecklistItem {
-    id: string;
-    category: ComplianceCategory;
-    question: string;
-    status: ItemStatus;
-    evidence?: Evidence[];
-    notes?: string;
-    priority: Priority;
-}
+export type TenantFormData = Omit<Tenant,
+    'id' | 'createdAt' | 'updatedAt' | 'createdBy'
+>;
 
-export enum ComplianceCategory {
-    PENAL = 'penal',
-    LABORAL = 'laboral',
-    MEDIOAMBIENTAL = 'medioambiental',
-    SEGURIDAD = 'seguridad',
-}
+// ─── 3. MEETINGS (Collection: meetings) ────────────────────────
+// ✅ 3NF: Extracted attendees[], topics[], agreements[], nextSteps[]
+//         as separate types; kept inline for now (NoSQL pragmatic)
 
-export enum ItemStatus {
-    COMPLIANT = 'compliant',
-    NON_COMPLIANT = 'non_compliant',
-    PARTIAL = 'partial',
-    PENDING = 'pending',
-}
-
-export enum ChecklistStatus {
-    IN_PROGRESS = 'in_progress',
-    COMPLETED = 'completed',
-    ARCHIVED = 'archived',
-}
-
-export enum Priority {
-    HIGH = 'high',
-    MEDIUM = 'medium',
-    LOW = 'low',
-}
-
-// Bitácora Types
 export interface Meeting {
     id: string;
     tenantId: string;
@@ -109,25 +211,19 @@ export interface Meeting {
     createdAt: Date;
     updatedAt: Date;
 
-    // Datos básicos
     title: string;
     date: Date;
-    time: string; // HH:MM format
+    time: string;
     location: string;
-    duration: number; // minutes
+    duration: number;
 
-    // Participantes
+    // Inline arrays (acceptable for NoSQL — short lists per meeting)
     attendees: Attendee[];
-
-    // Contenido
     topics: Topic[];
     agreements: Agreement[];
     nextSteps: NextStep[];
-
-    // Evidencias (opcional)
     attachments?: Attachment[];
 
-    // Estado
     status: MeetingStatus;
 }
 
@@ -173,168 +269,27 @@ export interface Attachment {
     uploadedAt: Date;
 }
 
-export enum MeetingStatus {
-    SCHEDULED = 'scheduled',
-    COMPLETED = 'completed',
-    CANCELLED = 'cancelled',
-}
+// ─── 4. TASKS (Collection: tasks) — NEW ────────────────────────
+// ✅ 3NF: Standalone entity, replaces NextStep + DemoTask
 
-export enum AttachmentType {
-    PDF = 'pdf',
-    IMAGE = 'image',
-    DOCUMENT = 'document',
-    OTHER = 'other',
-}
-
-export enum TaskStatus {
-    PENDING = 'pending',
-    IN_PROGRESS = 'in_progress',
-    COMPLETED = 'completed',
-    OVERDUE = 'overdue',
-}
-
-export interface Evidence {
-    id: string;
-    name: string;
-    type: EvidenceType;
-    url: string;
-    driveFileId?: string;
-    uploadedBy: string;
-    uploadedAt: Date;
-    size: number;
-}
-
-export enum EvidenceType {
-    DOCUMENT = 'document',
-    IMAGE = 'image',
-    VIDEO = 'video',
-    AUDIO = 'audio',
-    OTHER = 'other',
-}
-
-// Academia (E-learning) Types
-export interface Course {
-    id: string;
-    title: string;
-    description: string;
-    category: ComplianceCategory;
-    thumbnailUrl: string;
-    lessons: Lesson[];
-    duration: number; // minutes
-    createdAt: Date;
-    updatedAt: Date;
-    isActive: boolean;
-}
-
-export interface Lesson {
-    id: string;
-    courseId: string;
-    title: string;
-    description: string;
-    videoUrl: string; // Vimeo URL
-    duration: number; // minutes
-    order: number;
-    quiz?: Quiz;
-}
-
-export interface Quiz {
-    id: string;
-    lessonId: string;
-    questions: QuizQuestion[];
-    passingScore: number; // percentage
-}
-
-export interface QuizQuestion {
-    id: string;
-    question: string;
-    options: string[];
-    correctAnswer: number; // index
-    explanation?: string;
-}
-
-export interface CourseEnrollment {
-    id: string;
-    userId: string;
-    courseId: string;
-    enrolledAt: Date;
-    progress: LessonProgress[];
-    completedAt?: Date;
-    certificateUrl?: string;
-}
-
-export interface LessonProgress {
-    lessonId: string;
-    completed: boolean;
-    completedAt?: Date;
-    quizScore?: number;
-    quizAttempts: number;
-}
-
-// Reporting Types
-export interface Report {
+export interface Task {
     id: string;
     tenantId: string;
-    type: ReportType;
-    period: ReportPeriod;
-    generatedAt: Date;
-    generatedBy: string;
-    pdfUrl: string;
-    driveFileId?: string;
-    data: ReportData;
-}
-
-export enum ReportType {
-    MONTHLY = 'monthly',
-    QUARTERLY = 'quarterly',
-    ANNUAL = 'annual',
-    CUSTOM = 'custom',
-}
-
-export interface ReportPeriod {
-    startDate: Date;
-    endDate: Date;
-}
-
-export interface ReportData {
-    meetings: Meeting[];
-    completedTrainings: CourseEnrollment[];
-    complianceMetrics: ComplianceMetrics;
-    recommendations: string[];
-}
-
-export interface ComplianceMetrics {
-    overallScore: number;
-    categoryScores: {
-        [key in ComplianceCategory]: number;
-    };
-    trendsData: TrendDataPoint[];
-}
-
-export interface TrendDataPoint {
-    date: Date;
-    score: number;
-}
-
-// Notification Types
-export interface Notification {
-    id: string;
-    userId: string;
-    type: NotificationType;
-    title: string;
-    message: string;
-    read: boolean;
+    meetingId?: string;             // FK → meetings (nullable)
+    description: string;
+    responsible: string;
+    responsibleEmail?: string;
+    dueDate: Date;
+    status: TaskStatus;
+    priority: Priority;
+    category: ComplianceCategory;
     createdAt: Date;
-    actionUrl?: string;
+    updatedAt: Date;
 }
 
-export enum NotificationType {
-    MEETING_REMINDER = 'meeting_reminder',
-    REPORT_READY = 'report_ready',
-    CERTIFICATE_ISSUED = 'certificate_issued',
-    TASK_OVERDUE = 'task_overdue',
-}
+// ─── 5. TRAININGS (Collection: trainings) ──────────────────────
+// ✅ 3NF: Removed participants[] — now subcollection
 
-// Academia (Training) Types
 export interface Training {
     id: string;
     tenantId: string;
@@ -342,43 +297,38 @@ export interface Training {
     createdAt: Date;
     updatedAt: Date;
 
-    // Basic info
     title: string;
     description: string;
     category: ComplianceCategory;
     type: TrainingType;
     modality: TrainingModality;
 
-    // Schedule
     startDate: Date;
     endDate?: Date;
-    duration: number; // minutes
+    duration: number;
     location?: string;
     virtualLink?: string;
 
-    // Instructor
+    // Instructor (kept inline — not worth a separate collection)
     instructor: string;
     instructorEmail?: string;
     instructorOrganization?: string;
 
-    // Participants
+    // Simple arrays OK
     targetAudience: string[];
     maxParticipants?: number;
-    participants: TrainingParticipant[];
-
-    // Content
     objectives: string[];
     topics: string[];
     materials?: TrainingMaterial[];
 
-    // Status
     status: TrainingStatus;
     completionRate?: number;
-
-    // Certification
     certificateTemplate?: string;
     certificateIssued: boolean;
 }
+
+// ─── 5a. TRAINING PARTICIPANTS (Subcollection: trainings/{id}/participants)
+// ✅ 3NF: Extracted from Training.participants[]
 
 export interface TrainingParticipant {
     id: string;
@@ -405,58 +355,232 @@ export interface TrainingMaterial {
     uploadedBy: string;
 }
 
-export enum TrainingType {
-    INDUCTION = 'induction',
-    REFRESHER = 'refresher',
-    SPECIALIZED = 'specialized',
-    CERTIFICATION = 'certification',
-    WORKSHOP = 'workshop',
+// ─── 6. COURSES (Collection: courses) ──────────────────────────
+// ✅ 3NF: UNIFIED type (was duplicated in types/ and academia-data)
+//         Removed: modules[] (→ subcollection), totalDuration (→ derived),
+//         totalParticipants/completedParticipants (→ derived from enrollments)
+
+export interface Course {
+    id: string;
+    tenantId: string;               // ✅ NEW — multi-tenant isolation
+    title: string;
+    description: string;
+    category: ComplianceCategory;
+    thumbnail: string;              // Emoji or URL
+    instructor: string;
+    instructorOrg: string;
+    mandatory: boolean;
+    status: 'active' | 'upcoming' | 'completed';
+    tags: string[];
+    startDate: Date;
+    dueDate: Date;
+    objectives: string[];
+    rating: number;
+    createdAt: Date;
+    updatedAt: Date;
 }
 
-export enum TrainingModality {
-    IN_PERSON = 'in_person',
-    VIRTUAL = 'virtual',
-    HYBRID = 'hybrid',
+// ─── 6a. COURSE MODULES (Subcollection: courses/{id}/modules)
+// ✅ 3NF: Extracted from Course.modules[]
+
+export interface CourseModule {
+    id: string;
+    title: string;
+    description: string;
+    duration: number;
+    youtubeId: string;
+    order: number;                  // ✅ NEW — explicit ordering
 }
 
-export enum TrainingStatus {
-    SCHEDULED = 'scheduled',
-    IN_PROGRESS = 'in_progress',
-    COMPLETED = 'completed',
-    CANCELLED = 'cancelled',
+// ─── 6b. ENROLLMENTS (Collection: enrollments)
+// ✅ 3NF: Replaces LessonProgress[] + completedParticipants counter
+
+export interface CourseEnrollment {
+    id: string;
+    userId: string;
+    courseId: string;
+    tenantId: string;
+    moduleProgress: {
+        [moduleId: string]: {
+            completed: boolean;
+            completedAt?: Date;
+        };
+    };
+    enrolledAt: Date;
+    completedAt?: Date;
 }
 
-export enum MaterialType {
-    PDF = 'pdf',
-    VIDEO = 'video',
-    PRESENTATION = 'presentation',
-    DOCUMENT = 'document',
-    LINK = 'link',
+// ─── 7. COMPLIANCE SNAPSHOTS (Collection: compliance_snapshots) — NEW
+// ✅ 3NF: Replaces Tenant.complianceScore (static) + DemoDataService.getComplianceHistory()
+
+export interface ComplianceSnapshot {
+    id: string;
+    tenantId: string;
+    period: string;                 // "2026-02" (YYYY-MM)
+    scores: {
+        penal: number;
+        laboral: number;
+        ambiental: number;
+        seguridad: number;
+        total: number;
+    };
+    tasksCompleted: number;
+    tasksTotal: number;
+    trainingsCompleted: number;
+    trainingsTotal: number;
+    meetingsHeld: number;
+    openRisks: number;
+    calculatedAt: Date;
+    calculatedBy: 'system' | string;
 }
+
+// ─── 8. RISKS (Collection: risks) — NEW
+// ✅ 3NF: Replaces DemoDataService.getRisks() hardcoded array
+
+export interface Risk {
+    id: string;
+    tenantId: string;
+    area: string;
+    description: string;
+    level: RiskLevel;
+    category: ComplianceCategory;
+    daysOpen: number;
+    status: 'open' | 'mitigated' | 'closed';
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+// ─── 9. CERTIFICATES (Collection: certificates) ────────────────
+// ✅ 3NF: Kept denormalized participant/training names for PDF generation
+//         (justified: certs are snapshots, referenced data may change)
 
 export interface Certificate {
     id: string;
     trainingId: string;
     participantId: string;
     tenantId: string;
-
-    // Participant info
     participantName: string;
     participantEmail: string;
-
-    // Training info
     trainingTitle: string;
     trainingCategory: ComplianceCategory;
     trainingDuration: number;
-
-    // Certificate details
     issueDate: Date;
     expiryDate?: Date;
     certificateNumber: string;
     score?: number;
-
-    // Verification
     verificationCode: string;
     isValid: boolean;
 }
 
+// ─── 10. REPORTS (Collection: reports) ──────────────────────────
+
+export interface Report {
+    id: string;
+    tenantId: string;
+    type: ReportType;
+    period: ReportPeriod;
+    generatedAt: Date;
+    generatedBy: string;
+    pdfUrl: string;
+    driveFileId?: string;
+    data: ReportData;
+}
+
+export interface ReportPeriod {
+    startDate: Date;
+    endDate: Date;
+}
+
+export interface ReportData {
+    complianceMetrics: ComplianceMetrics;
+    recommendations: string[];
+}
+
+export interface ComplianceMetrics {
+    overallScore: number;
+    categoryScores: {
+        [key in ComplianceCategory]: number;
+    };
+    trendsData: TrendDataPoint[];
+}
+
+export interface TrendDataPoint {
+    date: Date;
+    score: number;
+}
+
+// ─── 11. ONBOARDING (Collection: onboarding_checklists) ────────
+
+export interface OnboardingChecklist {
+    id: string;
+    tenantId: string;
+    createdAt: Date;
+    updatedAt: Date;
+    status: ChecklistStatus;
+    items: ChecklistItem[];
+    completionPercentage: number;
+}
+
+export interface ChecklistItem {
+    id: string;
+    category: ComplianceCategory;
+    question: string;
+    status: ItemStatus;
+    evidence?: Evidence[];
+    notes?: string;
+    priority: Priority;
+}
+
+export interface Evidence {
+    id: string;
+    name: string;
+    type: EvidenceType;
+    url: string;
+    driveFileId?: string;
+    uploadedBy: string;
+    uploadedAt: Date;
+    size: number;
+}
+
+// ─── 12. NOTIFICATIONS (Collection: notifications) ─────────────
+
+export interface Notification {
+    id: string;
+    userId: string;
+    type: NotificationType;
+    title: string;
+    message: string;
+    read: boolean;
+    createdAt: Date;
+    actionUrl?: string;
+}
+
+// ─── 13. AUDIT LOGS (Collection: audit_logs) ────────────────────
+// Immutable — no update/delete allowed
+
+export interface AuditLog {
+    id: string;
+    userId: string;
+    userEmail: string;
+    action: 'CREATE' | 'UPDATE' | 'DELETE' | 'READ' | 'LOGIN' | 'LOGOUT' | 'EXPORT' | 'UPLOAD';
+    collectionName: string;
+    documentId: string;
+    tenantId: string;
+    description?: string;
+    changes?: Record<string, { before: unknown; after: unknown }>;
+    metadata?: Record<string, unknown>;
+    timestamp: Date;
+}
+
+// ─── 14. DEMO REQUESTS (Collection: demo_requests) ─────────────
+
+export interface DemoRequest {
+    id: string;
+    name: string;
+    email: string;
+    company: string;
+    phone?: string;
+    message?: string;
+    createdAt: Date;
+    status: 'pending' | 'contacted' | 'converted' | 'dismissed';
+}

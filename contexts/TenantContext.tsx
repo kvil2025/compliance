@@ -5,48 +5,11 @@ import { collection, query, getDocs, doc, setDoc, updateDoc, deleteDoc, serverTi
 import { toast } from '@/lib/toast';
 import { logCreate, logUpdate, logDelete } from '@/lib/audit';
 import { db } from '@/lib/firebase';
+import type { Tenant, TenantFormData } from '@/types';
 
-// ============================================
-// TYPES
-// ============================================
-
-export interface Tenant {
-    id: string;
-    name: string;
-    rut: string;
-    industry: string;
-    address: string;
-    city: string;
-    region: string;
-
-    // Contacto principal
-    contactPerson: string;
-    contactEmail: string;
-    contactPhone: string;
-
-    // Representante legal
-    legalRepName: string;
-    legalRepRut: string;
-
-    // Estado
-    status: 'active' | 'inactive' | 'suspended';
-    subscription: 'basic' | 'professional' | 'enterprise';
-
-    // Métricas rápidas
-    complianceScore: number;
-    totalEmployees: number;
-    activeTrainings: number;
-    meetingsCount: number;
-
-    // Metadata
-    driveRootFolderId?: string;
-    createdAt: Date;
-    createdBy: string;
-    updatedAt: Date;
-    logoUrl?: string;
-}
-
-export type TenantFormData = Omit<Tenant, 'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'complianceScore' | 'totalEmployees' | 'activeTrainings' | 'meetingsCount'>;
+// ✅ 3NF: Tenant and TenantFormData imported from types/index.ts
+// Removed denormalized: complianceScore, totalEmployees, activeTrainings, meetingsCount
+// These are now calculated via ComplianceService and DashboardService
 
 interface TenantContextType {
     tenants: Tenant[];
@@ -166,13 +129,10 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     const createTenant = useCallback(async (data: TenantFormData, userId: string): Promise<Tenant> => {
         // ✅ FIX: Usar auto-ID de Firestore (no predecible)
         const docRef = doc(collection(db, 'tenants'));
+        // ✅ 3NF: No denormalized counters — scores calculated from real data
         const newTenant: Tenant = {
             ...data,
             id: docRef.id,
-            complianceScore: 0,
-            totalEmployees: 0,
-            activeTrainings: 0,
-            meetingsCount: 0,
             createdAt: new Date(),
             createdBy: userId,
             updatedAt: new Date(),

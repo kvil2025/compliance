@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTenant, TenantFormData } from '@/contexts/TenantContext';
+import { useTenant } from '@/contexts/TenantContext';
+import type { TenantFormData } from '@/types';
+import { TenantStatus, SubscriptionPlan } from '@/types';
 import {
     Building2,
     ArrowLeft,
@@ -66,8 +68,8 @@ export default function NuevaEmpresaPage() {
         contactPhone: '',
         legalRepName: '',
         legalRepRut: '',
-        status: 'active',
-        subscription: 'professional',
+        status: TenantStatus.ACTIVE,
+        subscription: SubscriptionPlan.PROFESSIONAL,
     });
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
