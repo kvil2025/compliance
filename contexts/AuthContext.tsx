@@ -14,16 +14,13 @@ import { auth, db } from '@/lib/firebase';
 import { UserProfile, UserRole } from '@/types';
 
 // ═══════════════════════════════════════════════════════════
-// 🔒 EMAILS AUTORIZADOS
-// NOTA DE SEGURIDAD: Mover a variable de entorno server-side
-// cuando se configure Firebase Admin SDK.
-// Formato recomendado en .env: AUTHORIZED_SUPER_ADMINS=email1,email2
+// 🔒 EMAILS AUTORIZADOS — Solo vía Firestore (authorized_emails)
+// Los emails admin se gestionan en la colección authorized_emails
+// de Firestore. NUNCA hardcodear emails en el código fuente.
+//
+// Fallback server-side opcional vía variable de entorno:
+//   AUTHORIZED_SUPER_ADMINS=email1@domain.cl,email2@domain.cl
 // ═══════════════════════════════════════════════════════════
-const HARDCODED_AUTHORIZED_EMAILS: Record<string, UserRole> = {
-    'cristian.avila@geologgia.cl': UserRole.SUPER_ADMIN,
-    'alejandraoelgueta556@gmail.com': UserRole.SUPER_ADMIN,
-    'cavilacisternas@icloud.com': UserRole.SUPER_ADMIN,
-};
 
 // 🔐 Schema de validación para leads (parche M-2)
 const demoLeadSchema = z.object({
@@ -66,6 +63,7 @@ export const useAuth = () => {
 
 /**
  * Verifica si un email está autorizado para acceder al sistema.
+ * Solo consulta la colección authorized_emails de Firestore.
  */
 async function checkEmailAuthorized(email: string): Promise<{ authorized: boolean; role: UserRole }> {
     const normalizedEmail = email.toLowerCase().trim();
@@ -80,16 +78,10 @@ async function checkEmailAuthorized(email: string): Promise<{ authorized: boolea
             };
         }
     } catch (error) {
-        console.warn('Error checking Firestore authorized_emails, falling back to hardcoded list:', error);
+        console.error('Error checking authorized_emails in Firestore:', error);
     }
 
-    if (normalizedEmail in HARDCODED_AUTHORIZED_EMAILS) {
-        return {
-            authorized: true,
-            role: HARDCODED_AUTHORIZED_EMAILS[normalizedEmail],
-        };
-    }
-
+    // No fallback a lista hardcodeada — solo Firestore
     return { authorized: false, role: UserRole.USER };
 }
 

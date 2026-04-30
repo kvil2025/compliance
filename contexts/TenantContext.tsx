@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { collection, query, getDocs, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, where, orderBy } from 'firebase/firestore';
+import { toast } from '@/lib/toast';
+import { logCreate, logUpdate, logDelete } from '@/lib/audit';
 import { db } from '@/lib/firebase';
 
 // ============================================
@@ -191,9 +193,11 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const createTenant = useCallback(async (data: TenantFormData, userId: string): Promise<Tenant> => {
+        // ✅ FIX: Usar auto-ID de Firestore (no predecible)
+        const docRef = doc(collection(db, 'tenants'));
         const newTenant: Tenant = {
             ...data,
-            id: `tenant-${Date.now()}`,
+            id: docRef.id,
             complianceScore: 0,
             totalEmployees: 0,
             activeTrainings: 0,
@@ -205,14 +209,19 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
         try {
             if (db) {
-                await setDoc(doc(db, 'tenants', newTenant.id), {
+                await setDoc(docRef, {
                     ...newTenant,
                     createdAt: serverTimestamp(),
                     updatedAt: serverTimestamp(),
                 });
+                // ✅ Audit log
+                logCreate(userId, '', 'tenants', docRef.id, docRef.id, `Creó empresa: ${data.name}`);
+                toast.success(`Empresa "${data.name}" creada exitosamente`);
             }
         } catch (err) {
-            console.warn('Saving tenant locally (Firestore unavailable):', err);
+            console.error('Error creating tenant:', err);
+            toast.error('Error al crear la empresa. Intenta de nuevo.');
+            throw err;
         }
 
         setTenants(prev => [...prev, newTenant]);
@@ -226,9 +235,14 @@ export function TenantProvider({ children }: { children: ReactNode }) {
                     ...data,
                     updatedAt: serverTimestamp(),
                 });
+                // ✅ Audit log
+                logUpdate('', '', 'tenants', tenantId, tenantId);
+                toast.success('Empresa actualizada correctamente');
             }
         } catch (err) {
-            console.warn('Updating tenant locally:', err);
+            console.error('Error updating tenant:', err);
+            toast.error('Error al actualizar la empresa. Intenta de nuevo.');
+            throw err;
         }
 
         setTenants(prev =>
@@ -248,9 +262,14 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         try {
             if (db) {
                 await deleteDoc(doc(db, 'tenants', tenantId));
+                // ✅ Audit log
+                logDelete('', '', 'tenants', tenantId, tenantId);
+                toast.success('Empresa eliminada');
             }
         } catch (err) {
-            console.warn('Deleting tenant locally:', err);
+            console.error('Error deleting tenant:', err);
+            toast.error('Error al eliminar la empresa.');
+            throw err;
         }
 
         setTenants(prev => prev.filter(t => t.id !== tenantId));

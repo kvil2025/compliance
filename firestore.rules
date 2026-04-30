@@ -10,19 +10,30 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
     function isSuperAdmin() {
-      return isAuthenticated() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin';
+      return isAuthenticated() && getUserData().role == 'super_admin';
     }
 
     function isAdminClient() {
       return isAuthenticated() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['super_admin', 'admin_client'];
+        getUserData().role in ['super_admin', 'admin_client'];
     }
 
+    // ✅ FIX: Validación de tenant — verifica que el usuario pertenece al tenant
     function belongsToTenant(tenantId) {
+      return isAuthenticated() && getUserData().tenantId == tenantId;
+    }
+
+    // ✅ FIX: Admin del tenant — es admin Y pertenece al tenant específico
+    function isAdminOfTenant(tenantId) {
+      let userData = getUserData();
       return isAuthenticated() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.tenantId == tenantId;
+        userData.role in ['super_admin', 'admin_client'] &&
+        (userData.role == 'super_admin' || userData.tenantId == tenantId);
     }
 
     function isOwner(userId) {
@@ -35,9 +46,16 @@ service cloud.firestore {
     match /users/{userId} {
       // Users can read their own profile, super admins can read all
       allow read: if isOwner(userId) || isSuperAdmin();
-      // Users can update their own profile (limited fields), super admin can update all
+
+      // Users can create their own profile
       allow create: if isAuthenticated() && isOwner(userId);
-      allow update: if isOwner(userId) || isSuperAdmin();
+
+      // ✅ FIX: Users can update their own profile BUT cannot change role or tenantId
+      allow update: if (isOwner(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'tenantId']))
+        || isSuperAdmin();
+
+      // Only super admins can delete
       allow delete: if isSuperAdmin();
     }
 
@@ -55,68 +73,85 @@ service cloud.firestore {
     // TENANTS (companies/clients)
     // ═══════════════════════════════════════════════════════
     match /tenants/{tenantId} {
-      // Members of the tenant or super admins can read
+      // ✅ FIX: Members of the tenant or super admins can read
       allow read: if isAuthenticated() && (belongsToTenant(tenantId) || isSuperAdmin());
       // Only super admins can create new tenants
       allow create: if isSuperAdmin();
-      // Tenant members (admin_client+) or super admins can update
-      allow update: if isAuthenticated() && (belongsToTenant(tenantId) || isSuperAdmin());
+      // ✅ FIX: Only admin of THIS tenant or super admins can update
+      allow update: if isAdminOfTenant(tenantId);
       // Only super admins can delete tenants
       allow delete: if isSuperAdmin();
     }
 
     // ═══════════════════════════════════════════════════════
     // TRAININGS (academia/capacitaciones)
+    // ✅ FIX: Ahora valida tenantId en TODAS las operaciones
     // ═══════════════════════════════════════════════════════
     match /trainings/{trainingId} {
-      // Authenticated users can read trainings (filtered by tenant on client)
-      allow read: if isAuthenticated();
-      // Admin client+ can create trainings
-      allow create: if isAdminClient();
-      // Admin client+ can update trainings
-      allow update: if isAdminClient();
-      // Only super admins can delete
+      allow read: if isAuthenticated() &&
+        (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminOfTenant(request.resource.data.tenantId);
+      allow update: if isAdminOfTenant(resource.data.tenantId);
       allow delete: if isSuperAdmin();
     }
 
     // ═══════════════════════════════════════════════════════
     // ONBOARDING CHECKLISTS
+    // ✅ FIX: Ahora valida tenantId en TODAS las operaciones
     // ═══════════════════════════════════════════════════════
     match /onboarding_checklists/{checklistId} {
-      allow read: if isAuthenticated();
-      allow create: if isAdminClient();
-      allow update: if isAdminClient();
+      allow read: if isAuthenticated() &&
+        (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminOfTenant(request.resource.data.tenantId);
+      allow update: if isAdminOfTenant(resource.data.tenantId);
       allow delete: if isSuperAdmin();
     }
 
     // ═══════════════════════════════════════════════════════
     // MEETINGS (bitácora)
+    // ✅ FIX: Ahora valida tenantId en TODAS las operaciones
     // ═══════════════════════════════════════════════════════
     match /meetings/{meetingId} {
-      allow read: if isAuthenticated();
-      allow create: if isAdminClient();
-      allow update: if isAdminClient();
+      allow read: if isAuthenticated() &&
+        (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminOfTenant(request.resource.data.tenantId);
+      allow update: if isAdminOfTenant(resource.data.tenantId);
       allow delete: if isSuperAdmin();
     }
 
     // ═══════════════════════════════════════════════════════
     // REPORTS
+    // ✅ FIX: Ahora valida tenantId en TODAS las operaciones
     // ═══════════════════════════════════════════════════════
     match /reports/{reportId} {
-      allow read: if isAuthenticated();
-      allow create: if isAdminClient();
+      allow read: if isAuthenticated() &&
+        (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminOfTenant(request.resource.data.tenantId);
       allow update: if isSuperAdmin();
       allow delete: if isSuperAdmin();
     }
 
     // ═══════════════════════════════════════════════════════
     // CERTIFICATES
+    // ✅ FIX: Ahora valida tenantId en TODAS las operaciones
     // ═══════════════════════════════════════════════════════
     match /certificates/{certId} {
-      allow read: if isAuthenticated();
-      allow create: if isAdminClient();
+      allow read: if isAuthenticated() &&
+        (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminOfTenant(request.resource.data.tenantId);
       allow update: if isSuperAdmin();
       allow delete: if isSuperAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // AUDIT LOGS (inmutable — nadie puede editar ni borrar)
+    // ✅ NUEVO: Sistema de trazabilidad
+    // ═══════════════════════════════════════════════════════
+    match /audit_logs/{logId} {
+      allow create: if isAuthenticated();
+      allow read: if isSuperAdmin();
+      // INMUTABLE: nadie puede actualizar o eliminar logs
+      allow update, delete: if false;
     }
 
     // ═══════════════════════════════════════════════════════

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useTenant } from '@/contexts/TenantContext';
+import { SkeletonCard, SkeletonStatsGrid } from '@/components/SkeletonLoaders';
 import {
     Calendar,
     Plus,
@@ -329,9 +330,10 @@ export default function BitacoraPage() {
             {/* Meetings List */}
             <div>
                 {loading ? (
-                    <div className="bg-white rounded-2xl border border-slate-200/60 p-12 text-center shadow-sm">
-                        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600 mx-auto mb-4" />
-                        <p className="text-slate-500">Cargando reuniones...</p>
+                    <div className="space-y-3">
+                        <SkeletonCard />
+                        <SkeletonCard />
+                        <SkeletonCard />
                     </div>
                 ) : filteredMeetings.length === 0 ? (
                     <div className="bg-white rounded-2xl border border-slate-200/60 p-12 text-center shadow-sm">
