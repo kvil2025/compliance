@@ -78,9 +78,9 @@ export function generateCertificateId(
     trainingId: string,
     participantId: string
 ): string {
-    const timestamp = Date.now().toString(36);
-    const random = Math.random().toString(36).substring(2, 7);
-    return `CERT-${timestamp}-${random}`.toUpperCase();
+    // 🔒 ME-06: crypto.randomUUID() instead of predictable Date.now()
+    const id = crypto.randomUUID().replace(/-/g, '').substring(0, 12);
+    return `CERT-${id}`.toUpperCase();
 }
 
 /**

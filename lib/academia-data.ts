@@ -74,7 +74,8 @@ export function extractYouTubeId(input: string): string {
  * Generate a unique ID for new entities.
  */
 export function generateId(prefix: string = 'id'): string {
-    return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    // 🔒 ME-06: crypto.randomUUID() instead of predictable Date.now()
+    return `${prefix}-${crypto.randomUUID().split('-').slice(0, 2).join('')}`;
 }
 
 // ═══════════════════════════════════════════════════════
