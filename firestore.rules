@@ -63,8 +63,10 @@ service cloud.firestore {
     // AUTHORIZED EMAILS (access control list)
     // ═══════════════════════════════════════════════════════
     match /authorized_emails/{email} {
-      // Any authenticated user can check if they're authorized
-      allow read: if isAuthenticated();
+      // 🔒 FIX IM-08: Users can ONLY check their own email.
+      // Before: any authenticated user could enumerate ALL authorized emails + roles.
+      allow read: if isAuthenticated() &&
+        (request.auth.token.email == email || isSuperAdmin());
       // Only super admins can manage the authorized emails list
       allow write: if isSuperAdmin();
     }

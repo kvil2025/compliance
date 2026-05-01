@@ -2,16 +2,43 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 /**
- * 🔒 API Route: Demo Data (Server-Side Only + Authenticated)
+ * 🔒 API Route: Demo Data (Server-Side Only + Authenticated + Rate Limited)
  *
- * CAMBIOS DE AUDITORÍA (SEC-03a, CR-06):
+ * CAMBIOS DE AUDITORÍA (SEC-03a, CR-06, ME-02):
  * - Requiere cookie de sesión válida (demo_session o __session)
  * - PII sensible (RUTs completos, datos de rep. legal) eliminada
- * - Rate limit implícito via middleware
+ * - Rate limit: 10 req/min per IP (ME-02)
  *
  * GET /api/demo-data → Retorna tenants + stats demo
  * GET /api/demo-data?type=tenants → Solo tenants
  */
+
+// ═══════════════════════════════════════════════════════
+// RATE LIMITING (ME-02)
+// ═══════════════════════════════════════════════════════
+const RATE_LIMIT = 10;
+const RATE_WINDOW_MS = 60_000;
+const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
+
+function isRateLimited(identifier: string): boolean {
+    const now = Date.now();
+    const entry = rateLimitMap.get(identifier);
+
+    // Inline cleanup: remove stale entries
+    if (rateLimitMap.size > 50) {
+        for (const [key, e] of rateLimitMap.entries()) {
+            if (now > e.resetTime) rateLimitMap.delete(key);
+        }
+    }
+
+    if (!entry || now > entry.resetTime) {
+        rateLimitMap.set(identifier, { count: 1, resetTime: now + RATE_WINDOW_MS });
+        return false;
+    }
+
+    entry.count++;
+    return entry.count > RATE_LIMIT;
+}
 
 // ═══════════════════════════════════════════════════════
 // DEMO DATA (server-side only — PII reducida)
@@ -72,6 +99,17 @@ export async function GET(request: NextRequest) {
         return NextResponse.json(
             { error: 'Unauthorized — sesión requerida' },
             { status: 401 }
+        );
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // 🚦 RATE LIMITING (Fix ME-02)
+    // ═══════════════════════════════════════════════════════
+    const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown';
+    if (isRateLimited(clientIp)) {
+        return NextResponse.json(
+            { error: 'Too many requests — intente en 1 minuto' },
+            { status: 429 }
         );
     }
 

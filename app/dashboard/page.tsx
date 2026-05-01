@@ -137,7 +137,11 @@ export default function DashboardPage() {
                             {selectedTenant.name}
                         </h1>
                         <p className="text-primary-300 text-sm">
-                            Contacto: {selectedTenant.contactPerson} — {selectedTenant.contactEmail}
+                            Contacto: {selectedTenant.contactPerson} — {
+                                selectedTenant.contactEmail
+                                    ? selectedTenant.contactEmail.replace(/^(.{2})[^@]*(@.*)$/, '$1***$2')
+                                    : '—'
+                            }
                         </p>
                     </div>
 
