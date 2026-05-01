@@ -136,6 +136,46 @@ const riskLevelLabels: Record<string, string> = {
 const formatDate = (date: Date) =>
     date.toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' });
 
+/**
+ * ME-11: Sanitización de texto para PDF
+ *
+ * jsPDF no maneja:
+ *   - Caracteres de control (\n, \r, \t → rompen layout)
+ *   - Emojis fuera del BMP (crash en algunos backends)
+ *   - Strings demasiado largas sin word-wrap explícito
+ *   - null / undefined → TypeError en doc.text()
+ *
+ * Esta función normaliza cualquier valor de usuario antes de
+ * pasarlo a doc.text() o a celdas de autoTable.
+ *
+ * @param value  Valor de usuario (cualquier tipo)
+ * @param maxLen Largo máximo antes de truncar (default 120)
+ */
+export function sanitizePdfText(value: unknown, maxLen = 120): string {
+    if (value === null || value === undefined) return '—';
+
+    let str = String(value);
+
+    // 1. Eliminar caracteres de control (\n, \r, \t, etc.)
+    str = str.replace(/[\x00-\x1F\x7F]/g, ' ');
+
+    // 2. Colapsar múltiples espacios en uno
+    str = str.replace(/\s{2,}/g, ' ').trim();
+
+    // 3. Eliminar emojis fuera del BMP (surrogate pairs: U+10000 – U+10FFFF)
+    //    Estos pueden crashear fonts de jsPDF que no tienen CMAP extendido
+    // eslint-disable-next-line no-control-regex
+    str = str.replace(/[\u{10000}-\u{10FFFF}]/gu, '');
+
+    // 4. Truncar si supera maxLen
+    if (str.length > maxLen) {
+        str = str.slice(0, maxLen - 1) + '…';
+    }
+
+    // 5. Si quedó vacío, retornar placeholder
+    return str.trim() || '—';
+}
+
 // ─── PDF Generation ────────────────────────────────────────────
 
 export function generateComplianceReport(reportData: PDFReportData): jsPDF {
@@ -175,7 +215,7 @@ export function generateComplianceReport(reportData: PDFReportData): jsPDF {
     doc.setFontSize(11);
     doc.setTextColor(147, 197, 253); // Light blue
     doc.setFont('helvetica', 'normal');
-    doc.text('COMPLIANCE PRO — ÁVILA ELGUETA CONSULTORES', pageW / 2, 80, { align: 'center' });
+    doc.text(`COMPLIANCE PRO — ÁVILA ELGUETA CONSULTORES`, pageW / 2, 80, { align: 'center' });
 
     doc.setFontSize(28);
     doc.setTextColor(255, 255, 255);
@@ -188,19 +228,19 @@ export function generateComplianceReport(reportData: PDFReportData): jsPDF {
     doc.setFontSize(16);
     doc.setTextColor(147, 197, 253);
     doc.setFont('helvetica', 'normal');
-    doc.text(reportData.period, pageW / 2, 160, { align: 'center' });
+    doc.text(sanitizePdfText(reportData.period, 40), pageW / 2, 160, { align: 'center' });
 
     // Company name
     doc.setFontSize(18);
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.text(reportData.companyName, pageW / 2, 195, { align: 'center' });
+    doc.text(sanitizePdfText(reportData.companyName, 60), pageW / 2, 195, { align: 'center' });
 
     if (reportData.companyRut) {
         doc.setFontSize(11);
         doc.setTextColor(147, 197, 253);
         doc.setFont('helvetica', 'normal');
-        doc.text(`RUT: ${reportData.companyRut}`, pageW / 2, 208, { align: 'center' });
+        doc.text(`RUT: ${sanitizePdfText(reportData.companyRut, 20)}`, pageW / 2, 208, { align: 'center' });
     }
 
     // Score circle
@@ -299,7 +339,8 @@ export function generateComplianceReport(reportData: PDFReportData): jsPDF {
     doc.setFontSize(10);
     doc.setTextColor(...COLORS.medium);
     doc.setFont('helvetica', 'normal');
-    const summaryText = `Durante el período ${reportData.period}, ${reportData.companyName} alcanzó un score de cumplimiento general del ${reportData.complianceScore}%, lo que representa un incremento de +5 puntos porcentuales respecto al período anterior. Se registraron ${reportData.data.stats.totalMeetings} reuniones de comité, de las cuales ${reportData.data.stats.completedMeetings} fueron completadas satisfactoriamente. Existen ${reportData.data.stats.overdueTasks} tareas vencidas que requieren atención inmediata y ${reportData.data.stats.criticalRisks} alertas críticas activas que deben abordarse con urgencia.`;
+    const companyNameSafe = sanitizePdfText(reportData.companyName, 60);
+    const summaryText = `Durante el período ${sanitizePdfText(reportData.period, 40)}, ${companyNameSafe} alcanzó un score de cumplimiento general del ${reportData.complianceScore}%, lo que representa un incremento de +5 puntos porcentuales respecto al período anterior. Se registraron ${reportData.data.stats.totalMeetings} reuniones de comité, de las cuales ${reportData.data.stats.completedMeetings} fueron completadas satisfactoriamente. Existen ${reportData.data.stats.overdueTasks} tareas vencidas que requieren atención inmediata y ${reportData.data.stats.criticalRisks} alertas críticas activas que deben abordarse con urgencia.`;
     const summaryLines = doc.splitTextToSize(summaryText, contentW);
     doc.text(summaryLines, margin, y);
     y += summaryLines.length * 5 + 10;
@@ -528,12 +569,12 @@ export function generateComplianceReport(reportData: PDFReportData): jsPDF {
             margin: { left: margin, right: margin },
             head: [['Reunión', 'Fecha', 'Asistentes', 'Temas', 'Acuerdos', 'Estado']],
             body: reportData.data.meetings.map(m => [
-                m.title,
+                sanitizePdfText(m.title, 55),
                 formatDate(m.date),
                 String(m.attendeesCount),
                 String(m.topicsCount),
                 String(m.agreementsCount),
-                statusLabels[m.status] || m.status,
+                statusLabels[m.status] || sanitizePdfText(m.status, 20),
             ]),
             headStyles: {
                 fillColor: COLORS.primary,
@@ -595,12 +636,12 @@ export function generateComplianceReport(reportData: PDFReportData): jsPDF {
             margin: { left: margin, right: margin },
             head: [['Compromiso', 'Responsable', 'Vencimiento', 'Prioridad', 'Categoría', 'Estado']],
             body: reportData.data.tasks.map(t => [
-                t.description,
-                t.responsible,
+                sanitizePdfText(t.description, 50),
+                sanitizePdfText(t.responsible, 30),
                 formatDate(t.dueDate),
-                priorityLabels[t.priority] || t.priority,
-                t.category,
-                statusLabels[t.status] || t.status,
+                priorityLabels[t.priority] || sanitizePdfText(t.priority, 15),
+                sanitizePdfText(t.category, 20),
+                statusLabels[t.status] || sanitizePdfText(t.status, 20),
             ]),
             headStyles: {
                 fillColor: COLORS.primary,
@@ -659,15 +700,16 @@ export function generateComplianceReport(reportData: PDFReportData): jsPDF {
             margin: { left: margin, right: margin },
             head: [['Capacitación', 'Categoría', 'Participantes', 'Completaron', 'Avance', 'Vencimiento', 'Estado']],
             body: reportData.data.trainings.map(t => {
-                const progress = Math.round((t.completedParticipants / t.totalParticipants) * 100);
+                const pax = t.totalParticipants > 0 ? t.totalParticipants : 1; // evitar NaN
+                const progress = Math.round((t.completedParticipants / pax) * 100);
                 return [
-                    t.title,
-                    t.category,
+                    sanitizePdfText(t.title, 40),
+                    sanitizePdfText(t.category, 20),
                     String(t.totalParticipants),
                     String(t.completedParticipants),
                     `${progress}%`,
                     formatDate(t.dueDate),
-                    statusLabels[t.status] || t.status,
+                    statusLabels[t.status] || sanitizePdfText(t.status, 20),
                 ];
             }),
             headStyles: {
@@ -748,10 +790,10 @@ export function generateComplianceReport(reportData: PDFReportData): jsPDF {
             margin: { left: margin, right: margin },
             head: [['Área', 'Descripción', 'Nivel', 'Categoría', 'Días Abierto']],
             body: reportData.data.risks.map(r => [
-                r.area,
-                r.description,
-                riskLevelLabels[r.level] || r.level,
-                r.category,
+                sanitizePdfText(r.area, 25),
+                sanitizePdfText(r.description, 70),
+                riskLevelLabels[r.level] || sanitizePdfText(r.level, 15),
+                sanitizePdfText(r.category, 20),
                 `${r.daysOpen} días`,
             ]),
             headStyles: {
