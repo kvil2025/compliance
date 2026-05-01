@@ -106,16 +106,16 @@ const DEMO_MEETINGS: DemoMeeting[] = [
 
 const DEMO_TASKS: DemoTask[] = [
     // Tenant 001
-    { id: 'task-001', tenantId: 'tenant-001', meetingId: 'meet-001', description: 'Evaluar plataformas de canal de denuncias', responsible: 'Andrea Muñoz', dueDate: new Date('2026-02-28'), status: TaskStatus.IN_PROGRESS, priority: Priority.HIGH, category: ComplianceCategory.PENAL },
-    { id: 'task-002', tenantId: 'tenant-001', meetingId: 'meet-001', description: 'Programar capacitación Ley Karin supervisores', responsible: 'Patricia Lagos', dueDate: new Date('2026-03-07'), status: TaskStatus.PENDING, priority: Priority.HIGH, category: ComplianceCategory.LABORAL },
-    { id: 'task-003', tenantId: 'tenant-001', meetingId: 'meet-001', description: 'Elaborar informe incidente ambiental', responsible: 'Francisca Torres', dueDate: new Date('2026-02-21'), status: TaskStatus.OVERDUE, priority: Priority.HIGH, category: ComplianceCategory.MEDIOAMBIENTAL },
-    { id: 'task-004', tenantId: 'tenant-001', meetingId: 'meet-001', description: 'Actualizar Manual de Prevención de Delitos', responsible: 'Romina Ulloa', dueDate: new Date('2026-03-15'), status: TaskStatus.PENDING, priority: Priority.MEDIUM, category: ComplianceCategory.PENAL },
-    { id: 'task-005', tenantId: 'tenant-001', meetingId: 'meet-002', description: 'Realizar simulacro de emergencia sector norte', responsible: 'Roberto Silva', dueDate: new Date('2026-03-01'), status: TaskStatus.IN_PROGRESS, priority: Priority.HIGH, category: ComplianceCategory.SEGURIDAD },
-    { id: 'task-006', tenantId: 'tenant-001', meetingId: 'meet-002', description: 'Renovar certificaciones ISO 45001', responsible: 'Diego Ramírez', dueDate: new Date('2026-04-01'), status: TaskStatus.PENDING, priority: Priority.MEDIUM, category: ComplianceCategory.SEGURIDAD },
-    { id: 'task-007', tenantId: 'tenant-001', meetingId: 'meet-003', description: 'Enviar reporte ambiental Q1 a SERNAGEOMIN', responsible: 'Francisca Torres', dueDate: new Date('2026-03-31'), status: TaskStatus.PENDING, priority: Priority.HIGH, category: ComplianceCategory.MEDIOAMBIENTAL },
-    { id: 'task-008', tenantId: 'tenant-001', meetingId: 'meet-005', description: 'Implementar protocolo de investigación denuncias', responsible: 'Andrea Muñoz', dueDate: new Date('2026-02-15'), status: TaskStatus.COMPLETED, priority: Priority.HIGH, category: ComplianceCategory.LABORAL },
-    { id: 'task-009', tenantId: 'tenant-001', meetingId: 'meet-006', description: 'Completar análisis causa raíz incidente', responsible: 'Roberto Silva', dueDate: new Date('2026-02-10'), status: TaskStatus.COMPLETED, priority: Priority.HIGH, category: ComplianceCategory.SEGURIDAD },
-    { id: 'task-010', tenantId: 'tenant-001', meetingId: 'meet-006', description: 'Remediación zona afectada sector norte', responsible: 'Diego Ramírez', dueDate: new Date('2026-03-20'), status: TaskStatus.IN_PROGRESS, priority: Priority.HIGH, category: ComplianceCategory.MEDIOAMBIENTAL },
+    { id: 'task-001', tenantId: 'tenant-001', meetingId: 'meet-001', description: 'Evaluar plataformas de canal de denuncias', responsible: 'A.M.', dueDate: new Date('2026-02-28'), status: TaskStatus.IN_PROGRESS, priority: Priority.HIGH, category: ComplianceCategory.PENAL },
+    { id: 'task-002', tenantId: 'tenant-001', meetingId: 'meet-001', description: 'Programar capacitación Ley Karin supervisores', responsible: 'P.L.', dueDate: new Date('2026-03-07'), status: TaskStatus.PENDING, priority: Priority.HIGH, category: ComplianceCategory.LABORAL },
+    { id: 'task-003', tenantId: 'tenant-001', meetingId: 'meet-001', description: 'Elaborar informe incidente ambiental', responsible: 'F.T.', dueDate: new Date('2026-02-21'), status: TaskStatus.OVERDUE, priority: Priority.HIGH, category: ComplianceCategory.MEDIOAMBIENTAL },
+    { id: 'task-004', tenantId: 'tenant-001', meetingId: 'meet-001', description: 'Actualizar Manual de Prevención de Delitos', responsible: 'R.U.', dueDate: new Date('2026-03-15'), status: TaskStatus.PENDING, priority: Priority.MEDIUM, category: ComplianceCategory.PENAL },
+    { id: 'task-005', tenantId: 'tenant-001', meetingId: 'meet-002', description: 'Realizar simulacro de emergencia sector norte', responsible: 'R.S.', dueDate: new Date('2026-03-01'), status: TaskStatus.IN_PROGRESS, priority: Priority.HIGH, category: ComplianceCategory.SEGURIDAD },
+    { id: 'task-006', tenantId: 'tenant-001', meetingId: 'meet-002', description: 'Renovar certificaciones ISO 45001', responsible: 'D.R.', dueDate: new Date('2026-04-01'), status: TaskStatus.PENDING, priority: Priority.MEDIUM, category: ComplianceCategory.SEGURIDAD },
+    { id: 'task-007', tenantId: 'tenant-001', meetingId: 'meet-003', description: 'Enviar reporte ambiental Q1 a SERNAGEOMIN', responsible: 'F.T.', dueDate: new Date('2026-03-31'), status: TaskStatus.PENDING, priority: Priority.HIGH, category: ComplianceCategory.MEDIOAMBIENTAL },
+    { id: 'task-008', tenantId: 'tenant-001', meetingId: 'meet-005', description: 'Implementar protocolo de investigación denuncias', responsible: 'A.M.', dueDate: new Date('2026-02-15'), status: TaskStatus.COMPLETED, priority: Priority.HIGH, category: ComplianceCategory.LABORAL },
+    { id: 'task-009', tenantId: 'tenant-001', meetingId: 'meet-006', description: 'Completar análisis causa raíz incidente', responsible: 'R.S.', dueDate: new Date('2026-02-10'), status: TaskStatus.COMPLETED, priority: Priority.HIGH, category: ComplianceCategory.SEGURIDAD },
+    { id: 'task-010', tenantId: 'tenant-001', meetingId: 'meet-006', description: 'Remediación zona afectada sector norte', responsible: 'D.R.', dueDate: new Date('2026-03-20'), status: TaskStatus.IN_PROGRESS, priority: Priority.HIGH, category: ComplianceCategory.MEDIOAMBIENTAL },
 ];
 
 const DEMO_TRAININGS: DemoTraining[] = [
@@ -140,9 +140,9 @@ const DEMO_COMPLIANCE_HISTORY: ComplianceMetric[] = [
 
 const DEMO_ACTIVITY: ActivityItem[] = [
     { id: 'act-001', tenantId: 'tenant-001', action: 'Reunión quincenal registrada', detail: 'Comité de Cumplimiento - 8 asistentes, 4 temas', timestamp: new Date('2026-02-14T10:00:00'), type: 'meeting' },
-    { id: 'act-002', tenantId: 'tenant-001', action: 'Tarea completada', detail: 'Análisis causa raíz incidente - Roberto Silva', timestamp: new Date('2026-02-12T16:00:00'), type: 'task' },
+    { id: 'act-002', tenantId: 'tenant-001', action: 'Tarea completada', detail: 'Análisis causa raíz incidente - R.S.', timestamp: new Date('2026-02-12T16:00:00'), type: 'task' },
     { id: 'act-003', tenantId: 'tenant-001', action: 'Capacitación completada', detail: '38/45 aprobaron "Prevención de Riesgos"', timestamp: new Date('2026-02-11T12:00:00'), type: 'training' },
-    { id: 'act-004', tenantId: 'tenant-001', action: '⚠️ Tarea vencida', detail: 'Informe incidente ambiental - Francisca Torres', timestamp: new Date('2026-02-10T09:00:00'), type: 'alert' },
+    { id: 'act-004', tenantId: 'tenant-001', action: '⚠️ Tarea vencida', detail: 'Informe incidente ambiental - F.T.', timestamp: new Date('2026-02-10T09:00:00'), type: 'alert' },
     { id: 'act-005', tenantId: 'tenant-001', action: 'Reporte mensual generado', detail: 'Informe Enero 2026 - disponible para descarga', timestamp: new Date('2026-02-05T14:00:00'), type: 'report' },
     { id: 'act-006', tenantId: 'tenant-001', action: 'Protocolo actualizado', detail: 'Protocolo de investigación de denuncias v2.0', timestamp: new Date('2026-02-03T11:00:00'), type: 'task' },
     { id: 'act-007', tenantId: 'tenant-001', action: 'Sesión extraordinaria', detail: 'Incidente Sector Norte - 10 asistentes', timestamp: new Date('2026-02-03T08:30:00'), type: 'meeting' },
