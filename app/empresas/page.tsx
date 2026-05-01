@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTenant } from '@/contexts/TenantContext';
+import { maskRut, maskName } from '@/lib/crypto';
 import type { Tenant } from '@/types';
 import { ElguetaLogoCompact } from '@/components/ElguetaLogo';
 import { useAuth } from '@/contexts/AuthContext';
@@ -232,7 +233,7 @@ export default function EmpresasPage() {
                                                 <h3 className="font-bold text-slate-900 truncate group-hover:text-primary-700 transition-colors">
                                                     {tenant.name}
                                                 </h3>
-                                                <p className="text-sm text-slate-500">{tenant.rut}</p>
+                                                <p className="text-sm text-slate-500">{maskRut(tenant.rut)}</p>
                                             </div>
                                         </div>
                                         <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-primary-500 group-hover:translate-x-1 transition-all flex-shrink-0" />
@@ -295,7 +296,7 @@ export default function EmpresasPage() {
                                     {/* Contact */}
                                     <div className="mt-4 pt-3 border-t border-slate-100">
                                         <p className="text-xs text-slate-400 mb-0.5">Contacto</p>
-                                        <p className="text-sm font-medium text-slate-700">{tenant.contactPerson}</p>
+                                        <p className="text-sm font-medium text-slate-700">{maskName(tenant.contactPerson)}</p>
                                     </div>
                                 </button>
                             );

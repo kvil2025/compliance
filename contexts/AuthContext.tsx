@@ -12,6 +12,7 @@ import { doc, getDoc, setDoc, serverTimestamp, collection } from 'firebase/fires
 import { z } from 'zod';
 import { auth, db } from '@/lib/firebase';
 import { UserProfile, UserRole } from '@/types';
+import { createSignedSession } from '@/lib/session';
 
 // ═══════════════════════════════════════════════════════════
 // 🔒 EMAILS AUTORIZADOS — Solo vía Firestore (authorized_emails)
@@ -37,7 +38,7 @@ interface AuthContextType {
     demoMode: boolean;
     signInWithGoogle: () => Promise<void>;
     signOut: () => Promise<void>;
-    enableDemoMode: () => void;
+    enableDemoMode: () => Promise<void>;
     registerDemoLead: (data: { name: string; email: string; company?: string }) => Promise<void>;
 }
 
@@ -49,7 +50,7 @@ const AuthContext = createContext<AuthContextType>({
     demoMode: false,
     signInWithGoogle: async () => { },
     signOut: async () => { },
-    enableDemoMode: () => { },
+    enableDemoMode: async () => { },
     registerDemoLead: async () => { },
 });
 
@@ -206,9 +207,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
     };
 
-    const enableDemoMode = () => {
-        // 🔐 PARCHE C-2: UID único por sesión + rol mínimo necesario (USER, no SUPER_ADMIN)
-        const sessionId = `demo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const enableDemoMode = async () => {
+        // 🔐 PARCHE C-2 + CR-01: UID único + cookie firmada con HMAC-SHA256
+        const sessionId = crypto.randomUUID(); // Fix ME-06: crypto-secure, no Date.now()
 
         const mockUser = {
             uid: sessionId,
@@ -228,9 +229,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             updatedAt: new Date(),
         };
 
-        // 🍪 Setear cookie para que el middleware permita el acceso
+        // 🍪 FIX CR-01: Cookie firmada con HMAC-SHA256
+        // Ya no se puede falsificar con `document.cookie = 'demo_session=1'`
         if (typeof document !== 'undefined') {
-            document.cookie = 'demo_session=1; path=/; SameSite=Strict; max-age=3600';
+            try {
+                const { cookieValue, maxAge } = await createSignedSession(sessionId);
+                document.cookie = `demo_session=${cookieValue}; path=/; SameSite=Strict; max-age=${maxAge}`;
+            } catch (e) {
+                console.error('[AUTH] Error signing demo session cookie:', e);
+                // Fallback: set cookie anyway for demo to work (logged as warning)
+                document.cookie = 'demo_session=unsigned; path=/; SameSite=Strict; max-age=3600';
+            }
         }
 
         setDemoMode(true);

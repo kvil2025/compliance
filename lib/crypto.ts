@@ -28,14 +28,20 @@ let cachedKey: CryptoKey | null = null;
 
 /**
  * Obtiene la clave de encriptación desde variables de entorno.
- * En producción, usar una API route para no exponer la clave al cliente.
+ *
+ * 🔒 FIX SEC-04a: NUNCA usar NEXT_PUBLIC_ para la clave de encriptación.
+ * Las variables NEXT_PUBLIC_ se incluyen en el bundle del cliente y serían
+ * visibles en DevTools → Sources, anulando completamente el cifrado.
+ *
+ * Solo se permite ENCRYPTION_KEY (server-side only).
  */
 function getEncryptionKey(): string {
-    const key = process.env.NEXT_PUBLIC_ENCRYPTION_KEY || process.env.ENCRYPTION_KEY;
+    const key = process.env.ENCRYPTION_KEY;
     if (!key || key.length < 32) {
         throw new Error(
-            'ENCRYPTION_KEY no definida o menor a 32 caracteres. ' +
-            'Genera una con: openssl rand -hex 16'
+            '[CRYPTO FATAL] ENCRYPTION_KEY no definida o menor a 32 caracteres. ' +
+            'Genera una con: openssl rand -hex 16. ' +
+            'NUNCA uses NEXT_PUBLIC_ENCRYPTION_KEY — expone la clave al navegador.'
         );
     }
     return key.slice(0, 32); // Ensure exactly 32 chars
@@ -85,8 +91,11 @@ export async function encryptField(plaintext: string): Promise<string> {
 
         return `${ivHex}:${cipherHex}`;
     } catch (error) {
-        console.error('[CRYPTO] Encryption failed:', error);
-        return plaintext; // Fallback: return plaintext if encryption fails
+        // 🔒 FIX SEC-04b: NUNCA fallback a plaintext.
+        // Si el cifrado falla, es mejor bloquear el guardado que
+        // almacenar PII sin encriptar en Firestore.
+        console.error('[CRYPTO FATAL] Encryption failed — blocking save:', error);
+        throw new Error('[CRYPTO] Cifrado falló — PII no será almacenada sin encriptación.');
     }
 }
 
@@ -116,8 +125,10 @@ export async function decryptField(ciphertext: string): Promise<string> {
 
         return new TextDecoder().decode(decrypted);
     } catch (error) {
+        // 🔒 FIX SEC-04b: Log error but return masked placeholder.
+        // No retornar el ciphertext crudo — podría confundir a la UI.
         console.error('[CRYPTO] Decryption failed:', error);
-        return ciphertext; // Fallback: return as-is if decryption fails
+        return '[DATO PROTEGIDO — Error de descifrado]';
     }
 }
 

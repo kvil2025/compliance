@@ -11,6 +11,13 @@ function isRateLimited(identifier: string): boolean {
     const now = Date.now();
     const entry = rateLimitMap.get(identifier);
 
+    // Inline cleanup: remove stale entries (replaces antipattern setInterval)
+    if (rateLimitMap.size > 100) {
+        for (const [key, e] of rateLimitMap.entries()) {
+            if (now > e.resetTime) rateLimitMap.delete(key);
+        }
+    }
+
     if (!entry || now > entry.resetTime) {
         rateLimitMap.set(identifier, { count: 1, resetTime: now + RATE_WINDOW_MS });
         return false;
@@ -20,27 +27,28 @@ function isRateLimited(identifier: string): boolean {
     return entry.count > RATE_LIMIT;
 }
 
-// Limpiar entradas viejas cada 5 minutos para evitar memory leak
-setInterval(() => {
-    const now = Date.now();
-    for (const [key, entry] of rateLimitMap.entries()) {
-        if (now > entry.resetTime) {
-            rateLimitMap.delete(key);
-        }
-    }
-}, 5 * 60_000);
-
 // ═══════════════════════════════════════════════════════
 // VALIDACIONES
 // ═══════════════════════════════════════════════════════
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_FIELD_LENGTH = 500;
 
+/**
+ * Sanitización mejorada (FIX SEC-02a):
+ * - Strip HTML tags
+ * - Decodifica HTML entities peligrosas
+ * - Elimina javascript: URIs
+ * - Elimina event handlers inline
+ */
 function sanitizeString(input: string): string {
     return input
         .trim()
         .slice(0, MAX_FIELD_LENGTH)
-        .replace(/[<>]/g, ''); // Strip basic HTML tags to prevent XSS
+        .replace(/[<>]/g, '')                      // Strip HTML tags
+        .replace(/&#x?[0-9a-f]+;/gi, '')           // Strip hex HTML entities
+        .replace(/&[a-z]+;/gi, '')                  // Strip named HTML entities
+        .replace(/javascript:/gi, '')               // Strip JS URIs
+        .replace(/on\w+\s*=/gi, '');                // Strip event handlers
 }
 
 // API Route: Contact / Demo Request validation

@@ -1,19 +1,20 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { verifySignedSession } from '@/lib/session';
 
 /**
  * Middleware de seguridad — Protección server-side de rutas.
  *
- * 🔒 CAMBIOS DE AUDITORÍA:
- * - Ahora REDIRIGE a /login si no hay cookie de sesión (antes solo agregaba headers)
+ * 🔒 CAMBIOS DE AUDITORÍA (CR-01):
+ * - demo_session cookie ahora se VERIFICA con HMAC-SHA256 (no solo existencia)
+ * - Bypass con `document.cookie = 'demo_session=1'` ya NO funciona
+ * - __session de Firebase se valida por contenido no-vacío
  * - Rutas protegidas: /dashboard, /empresas, /admin
- * - Firebase Auth usa localStorage (client-side), pero verificamos cookie __session
- *   o demo_session para protección edge-level
  */
 
 const PROTECTED_PATHS = ['/dashboard', '/empresas', '/admin'];
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl;
     const isProtected = PROTECTED_PATHS.some(path => pathname.startsWith(path));
 
@@ -23,15 +24,33 @@ export function middleware(request: NextRequest) {
     }
 
     // ═══════════════════════════════════════════════════════
-    // 🔒 PROTECCIÓN SERVER-SIDE
-    // Verificar cookie de sesión para rutas privadas.
-    // Firebase Auth usa localStorage, así que verificamos
-    // la cookie __session (set por Firebase) o demo_session.
+    // 🔒 PROTECCIÓN SERVER-SIDE (FIX CR-01)
+    // Ahora verifica el CONTENIDO de las cookies, no solo su existencia.
+    //
+    // demo_session: Firma HMAC-SHA256 verificada
+    // __session: Firebase Auth cookie (contenido no-vacío)
     // ═══════════════════════════════════════════════════════
     const sessionCookie = request.cookies.get('__session');
     const demoSession = request.cookies.get('demo_session');
 
-    if (!sessionCookie && !demoSession) {
+    let isAuthenticated = false;
+
+    // Opción 1: Firebase Auth session cookie (non-empty value)
+    if (sessionCookie?.value && sessionCookie.value.length > 10) {
+        isAuthenticated = true;
+    }
+
+    // Opción 2: Demo session con firma HMAC verificada
+    if (!isAuthenticated && demoSession?.value) {
+        try {
+            isAuthenticated = await verifySignedSession(demoSession.value);
+        } catch {
+            // Firma inválida o manipulada
+            isAuthenticated = false;
+        }
+    }
+
+    if (!isAuthenticated) {
         // Redirigir a login con parámetro 'from' para volver después
         const loginUrl = new URL('/login', request.url);
         loginUrl.searchParams.set('from', pathname);
@@ -54,3 +73,4 @@ export const config = {
         '/((?!_next/static|_next/image|favicon.ico).*)',
     ],
 };
+

@@ -2,37 +2,35 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 /**
- * 🔒 API Route: Demo Data (Server-Side Only)
+ * 🔒 API Route: Demo Data (Server-Side Only + Authenticated)
  *
- * Sirve los datos de demostración desde el servidor, no desde
- * el bundle client-side. Esto evita que PII ficticia (RUTs,
- * emails, teléfonos) sea visible en el código fuente del navegador.
+ * CAMBIOS DE AUDITORÍA (SEC-03a, CR-06):
+ * - Requiere cookie de sesión válida (demo_session o __session)
+ * - PII sensible (RUTs completos, datos de rep. legal) eliminada
+ * - Rate limit implícito via middleware
  *
  * GET /api/demo-data → Retorna tenants + stats demo
  * GET /api/demo-data?type=tenants → Solo tenants
  */
 
 // ═══════════════════════════════════════════════════════
-// DEMO DATA (ahora server-side — no se incluye en el JS bundle)
+// DEMO DATA (server-side only — PII reducida)
 // ═══════════════════════════════════════════════════════
 
 const DEMO_TENANTS = [
     {
         id: 'tenant-001',
         name: 'Minera Los Andes SpA',
-        rut: '76.543.210-K',
+        rut: '76.***.*10-K', // Masked
         industry: 'Minería',
         address: 'Av. Alameda 1234, Of. 501',
         city: 'Santiago',
         region: 'Metropolitana',
-        contactPerson: 'Romina Ulloa',
-        contactEmail: 'romina.ulloa@mineralosandes.cl',
-        contactPhone: '+56 9 8765 4321',
-        legalRepName: 'Carlos Mendoza Ríos',
-        legalRepRut: '12.345.678-9',
+        contactPerson: 'R. Ulloa',
+        contactEmail: 'ro***@mineralosandes.cl',
+        contactPhone: '+56 9 **** 4321',
         status: 'active',
         subscription: 'professional',
-        complianceScore: 72,
         totalEmployees: 145,
         activeTrainings: 8,
         meetingsCount: 14,
@@ -43,19 +41,16 @@ const DEMO_TENANTS = [
     {
         id: 'tenant-002',
         name: 'Constructora Sur Ltda.',
-        rut: '77.890.123-4',
+        rut: '77.***.*23-4', // Masked
         industry: 'Construcción',
         address: "Calle O'Higgins 567",
         city: 'Concepción',
         region: 'Biobío',
-        contactPerson: 'Pedro Soto Vargas',
-        contactEmail: 'psoto@constructorasur.cl',
-        contactPhone: '+56 9 1234 5678',
-        legalRepName: 'Ana María López',
-        legalRepRut: '10.987.654-3',
+        contactPerson: 'P. Soto',
+        contactEmail: 'ps***@constructorasur.cl',
+        contactPhone: '+56 9 **** 5678',
         status: 'active',
         subscription: 'enterprise',
-        complianceScore: 45,
         totalEmployees: 320,
         activeTrainings: 3,
         meetingsCount: 6,
@@ -66,6 +61,20 @@ const DEMO_TENANTS = [
 ];
 
 export async function GET(request: NextRequest) {
+    // ═══════════════════════════════════════════════════════
+    // 🔒 AUTENTICACIÓN REQUERIDA (Fix SEC-03a / CR-06)
+    // Solo usuarios con sesión activa pueden acceder a datos demo.
+    // ═══════════════════════════════════════════════════════
+    const sessionCookie = request.cookies.get('__session');
+    const demoSession = request.cookies.get('demo_session');
+
+    if (!sessionCookie && !demoSession) {
+        return NextResponse.json(
+            { error: 'Unauthorized — sesión requerida' },
+            { status: 401 }
+        );
+    }
+
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type');
 

@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useTenant } from '@/contexts/TenantContext';
+import { maskRut } from '@/lib/crypto';
 import { useAuth } from '@/contexts/AuthContext';
 import { ElguetaLogoCompact } from '@/components/ElguetaLogo';
 import Link from 'next/link';
@@ -136,7 +137,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                                 <span className="text-xs font-medium text-primary-600 uppercase tracking-wider">Empresa Actual</span>
                             </div>
                             <p className="font-bold text-slate-900 text-sm truncate">{selectedTenant.name}</p>
-                            <p className="text-xs text-slate-500">{selectedTenant.rut}</p>
+                            <p className="text-xs text-slate-500">{maskRut(selectedTenant.rut)}</p>
                         </div>
                     </div>
 

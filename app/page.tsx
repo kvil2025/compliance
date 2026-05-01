@@ -529,8 +529,8 @@ export default function HomePage() {
                             </span>
                         </div>
                         <div className="flex items-center gap-6">
-                            <a href="#" className="text-sm text-white/30 hover:text-white/60 transition-colors">Términos</a>
-                            <a href="#" className="text-sm text-white/30 hover:text-white/60 transition-colors">Privacidad</a>
+                            <a href="/terminos" className="text-sm text-white/30 hover:text-white/60 transition-colors">Términos</a>
+                            <a href="/privacidad" className="text-sm text-white/30 hover:text-white/60 transition-colors">Privacidad</a>
                             <a href="mailto:contacto@elgueta.cl" className="text-sm text-white/30 hover:text-white/60 transition-colors">Contacto</a>
                         </div>
                     </div>

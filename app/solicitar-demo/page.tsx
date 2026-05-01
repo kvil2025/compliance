@@ -55,6 +55,7 @@ export default function SolicitarDemoPage() {
     const [submitting, setSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [consent, setConsent] = useState(false);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
@@ -78,13 +79,14 @@ export default function SolicitarDemoPage() {
                 throw new Error(data.error || 'Error al enviar la solicitud');
             }
 
-            // Save to Firestore
+            // Save to Firestore (no hardcoded emails — use Cloud Functions for notifications)
             await addDoc(collection(db, 'demo_requests'), {
                 ...form,
                 status: 'pending',
                 source: 'website',
+                consentGiven: true,
+                consentTimestamp: new Date().toISOString(),
                 createdAt: serverTimestamp(),
-                notificationEmail: 'contacto@elgueta.cl',
             });
 
             setSubmitted(true);
@@ -410,10 +412,33 @@ export default function SolicitarDemoPage() {
                                         </div>
                                     </div>
 
+                                    {/* 🔒 FIX-04: Consent Checkbox (Ley 19.628) */}
+                                    <div className="flex items-start gap-3">
+                                        <input
+                                            type="checkbox"
+                                            id="consent"
+                                            checked={consent}
+                                            onChange={(e) => setConsent(e.target.checked)}
+                                            required
+                                            className="mt-1 w-4 h-4 rounded border-slate-300 text-[#1B2B4B] 
+                                                     focus:ring-[#1B2B4B] cursor-pointer flex-shrink-0"
+                                        />
+                                        <label htmlFor="consent" className="text-xs text-slate-500 cursor-pointer leading-relaxed">
+                                            Autorizo a Elgueta Compliance & Legal a tratar mis datos personales
+                                            para contactarme y agendar una demostración, conforme a la{' '}
+                                            <a href="/privacidad" target="_blank" className="text-[#1B2B4B] font-semibold hover:underline">
+                                                Política de Privacidad
+                                            </a>{' '}
+                                            y la Ley 19.628 sobre Protección de Datos Personales. Puedo revocar
+                                            este consentimiento en cualquier momento escribiendo a{' '}
+                                            <span className="font-medium">privacidad@elgueta.cl</span>.
+                                        </label>
+                                    </div>
+
                                     {/* Submit Button */}
                                     <button
                                         type="submit"
-                                        disabled={submitting}
+                                        disabled={submitting || !consent}
                                         className="w-full flex items-center justify-center gap-3 py-4 px-6 
                                                  text-white rounded-2xl text-base font-semibold transition-all
                                                  shadow-lg hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0
@@ -433,10 +458,12 @@ export default function SolicitarDemoPage() {
                                         )}
                                     </button>
 
-                                    {/* Privacy note */}
+                                    {/* Legal links */}
                                     <p className="text-xs text-center text-slate-400 mt-4">
-                                        Al enviar este formulario, aceptas que nos comuniquemos contigo 
-                                        para agendar la demostración. Tus datos están protegidos.
+                                        Al enviar este formulario, aceptas nuestros{' '}
+                                        <a href="/terminos" className="text-slate-500 hover:underline">Términos de Servicio</a>{' '}
+                                        y nuestra{' '}
+                                        <a href="/privacidad" className="text-slate-500 hover:underline">Política de Privacidad</a>.
                                     </p>
                                 </form>
                             </motion.div>

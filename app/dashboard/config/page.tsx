@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useTenant } from '@/contexts/TenantContext';
+import { maskRut, maskEmail, maskPhone, maskName } from '@/lib/crypto';
 import {
     Building2,
     User,
@@ -48,11 +49,11 @@ interface TeamMember {
 }
 
 const DEMO_TEAM: TeamMember[] = [
-    { id: '1', name: 'Carlos Ávila', email: 'cavila@avilaelgueta.cl', role: 'admin', lastActive: 'Ahora', status: 'active' },
-    { id: '2', name: 'Romina Ulloa', email: 'romina.ulloa@mineralosandes.cl', role: 'editor', lastActive: 'Hace 2h', status: 'active' },
-    { id: '3', name: 'Andrea Muñoz', email: 'amunoz@avilaelgueta.cl', role: 'editor', lastActive: 'Hace 1 día', status: 'active' },
-    { id: '4', name: 'Patricia Lagos', email: 'plagos@avilaelgueta.cl', role: 'viewer', lastActive: 'Hace 3 días', status: 'active' },
-    { id: '5', name: 'Roberto Silva', email: 'rsilva@mineralosandes.cl', role: 'viewer', lastActive: '—', status: 'invited' },
+    { id: '1', name: 'Carlos Á.', email: 'ca***@avilaelgueta.cl', role: 'admin', lastActive: 'Ahora', status: 'active' },
+    { id: '2', name: 'Romina U.', email: 'ro***@mineralosandes.cl', role: 'editor', lastActive: 'Hace 2h', status: 'active' },
+    { id: '3', name: 'Andrea M.', email: 'am***@avilaelgueta.cl', role: 'editor', lastActive: 'Hace 1 día', status: 'active' },
+    { id: '4', name: 'Patricia L.', email: 'pl***@avilaelgueta.cl', role: 'viewer', lastActive: 'Hace 3 días', status: 'active' },
+    { id: '5', name: 'Roberto S.', email: 'rs***@mineralosandes.cl', role: 'viewer', lastActive: '—', status: 'invited' },
 ];
 
 export default function ConfigPage() {
@@ -183,7 +184,7 @@ export default function ConfigPage() {
                                     </div>
                                     <div className="flex-1">
                                         <p className="text-xl font-bold text-slate-900">{selectedTenant.name}</p>
-                                        <p className="text-sm text-slate-500 mt-0.5">{selectedTenant.rut}</p>
+                                        <p className="text-sm text-slate-500 mt-0.5">{maskRut(selectedTenant.rut)}</p>
                                         <p className="text-xs text-slate-400 mt-1">{selectedTenant.industry} • Plan {selectedTenant.subscription}</p>
                                     </div>
                                 </div>
@@ -191,11 +192,11 @@ export default function ConfigPage() {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {[
                                         { label: 'Nombre', value: selectedTenant.name, icon: Building2 },
-                                        { label: 'RUT', value: selectedTenant.rut, icon: Shield },
+                                        { label: 'RUT', value: maskRut(selectedTenant.rut), icon: Shield },
                                         { label: 'Industria', value: selectedTenant.industry, icon: Globe },
                                         { label: 'Dirección', value: selectedTenant.address, icon: MapPin },
                                         { label: 'Ciudad', value: `${selectedTenant.city}, ${selectedTenant.region}`, icon: MapPin },
-                                        { label: 'Rep. Legal', value: selectedTenant.legalRepName, icon: Crown },
+                                        { label: 'Rep. Legal', value: maskName(selectedTenant.legalRepName), icon: Crown },
                                     ].map((field) => {
                                         const Icon = field.icon;
                                         return (
@@ -231,14 +232,14 @@ export default function ConfigPage() {
                                         <label className="text-xs font-medium text-slate-500 uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
                                             <Mail className="w-3 h-3" /> Email
                                         </label>
-                                        <input type="email" defaultValue={selectedTenant.contactEmail}
+                                        <input type="email" defaultValue={maskEmail(selectedTenant.contactEmail)}
                                             className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary-500 outline-none" />
                                     </div>
                                     <div>
                                         <label className="text-xs font-medium text-slate-500 uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
                                             <Phone className="w-3 h-3" /> Teléfono
                                         </label>
-                                        <input type="tel" defaultValue={selectedTenant.contactPhone}
+                                        <input type="tel" defaultValue={maskPhone(selectedTenant.contactPhone)}
                                             className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary-500 outline-none" />
                                     </div>
                                 </div>
