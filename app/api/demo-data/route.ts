@@ -90,14 +90,29 @@ const DEMO_TENANTS = [
 export async function GET(request: NextRequest) {
     // ═══════════════════════════════════════════════════════
     // 🔒 AUTENTICACIÓN REQUERIDA (Fix SEC-03a / CR-06)
-    // Solo usuarios con sesión activa pueden acceder a datos demo.
+    // Solo usuarios con sesión activa (firmada) pueden acceder a datos demo.
     // ═══════════════════════════════════════════════════════
     const sessionCookie = request.cookies.get('__session');
     const demoSession = request.cookies.get('demo_session');
 
-    if (!sessionCookie && !demoSession) {
+    const { verifySignedSession } = await import('@/lib/session');
+    let isAuthenticated = false;
+
+    if (sessionCookie?.value) {
+        try {
+            isAuthenticated = await verifySignedSession(sessionCookie.value);
+        } catch { }
+    }
+
+    if (!isAuthenticated && demoSession?.value) {
+        try {
+            isAuthenticated = await verifySignedSession(demoSession.value);
+        } catch { }
+    }
+
+    if (!isAuthenticated) {
         return NextResponse.json(
-            { error: 'Unauthorized — sesión requerida' },
+            { error: 'Unauthorized — sesión inválida o no firmada' },
             { status: 401 }
         );
     }

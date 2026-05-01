@@ -218,11 +218,26 @@ export default function EmpresasPage() {
                         <SkeletonCard />
                         <SkeletonCard />
                     </div>
+                ) : tenants.length === 0 ? (
+                    <div className="text-center py-20 bg-white rounded-2xl border border-slate-200 shadow-sm">
+                        <Building2 className="w-16 h-16 text-slate-300 mx-auto mb-4" />
+                        <h3 className="text-xl font-bold text-slate-700 mb-2">Aún no hay empresas</h3>
+                        <p className="text-slate-500 mb-6 max-w-md mx-auto">
+                            Comienza agregando tu primera empresa para gestionar su cumplimiento normativo.
+                        </p>
+                        <button
+                            onClick={() => router.push('/empresas/nueva')}
+                            className="btn-primary inline-flex items-center gap-2"
+                        >
+                            <Plus className="w-5 h-5" />
+                            Crear Primera Empresa
+                        </button>
+                    </div>
                 ) : filteredTenants.length === 0 ? (
-                    <div className="text-center py-20">
-                        <AlertCircle className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-                        <h3 className="text-lg font-semibold text-slate-600 mb-2">No se encontraron empresas</h3>
-                        <p className="text-slate-500">Intenta con otros criterios de búsqueda</p>
+                    <div className="text-center py-20 bg-white rounded-2xl border border-slate-200 shadow-sm">
+                        <Search className="w-16 h-16 text-slate-300 mx-auto mb-4" />
+                        <h3 className="text-lg font-semibold text-slate-600 mb-2">No se encontraron resultados</h3>
+                        <p className="text-slate-500">No hay empresas que coincidan con "{searchQuery}"</p>
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">

@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { BarChart3 as BarChartEmpty } from 'lucide-react';
 import { useTenant } from '@/contexts/TenantContext';
-import { DemoDataService } from '@/lib/demo-data';
+import { maskEmail } from '@/lib/crypto';
 import { ComplianceCategory } from '@/types';
 import Link from 'next/link';
 import {
@@ -34,6 +34,7 @@ import {
     Flame,
     Timer,
 } from 'lucide-react';
+import { DashboardService, ComplianceService, RiskService, TrainingService, TaskService, MeetingService } from '@/lib/firestore-services';
 
 // ═══════════════════════════════════════════════════════════
 // DASHBOARD PREMIUM
@@ -41,22 +42,90 @@ import {
 
 export default function DashboardPage() {
     const { selectedTenant } = useTenant();
+    const [data, setData] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
 
-    const data = useMemo(() => {
-        if (!selectedTenant) return null;
-        return {
-            stats: DemoDataService.getDashboardStats(selectedTenant.id),
-            complianceHistory: DemoDataService.getComplianceHistory(selectedTenant.id),
-            complianceByCategory: DemoDataService.getComplianceByCategory(selectedTenant.id),
-            taskDistribution: DemoDataService.getTaskDistribution(selectedTenant.id),
-            recentActivity: DemoDataService.getRecentActivity(selectedTenant.id, 6),
-            risks: DemoDataService.getCriticalRisks(selectedTenant.id),
-            trainings: DemoDataService.getActiveTrainings(selectedTenant.id),
-            tasks: DemoDataService.getTasks(selectedTenant.id),
-        };
+    useEffect(() => {
+        if (!selectedTenant) return;
+        let isMounted = true;
+
+        async function fetchData() {
+            setLoading(true);
+            try {
+                const [
+                    stats,
+                    history,
+                    scoreData,
+                    risks,
+                    trainings,
+                    tasks,
+                    meetings
+                ] = await Promise.all([
+                    DashboardService.getStats(selectedTenant!.id),
+                    ComplianceService.getHistory(selectedTenant!.id, 6),
+                    ComplianceService.calculateScore(selectedTenant!.id),
+                    RiskService.listCritical(selectedTenant!.id),
+                    TrainingService.list(selectedTenant!.id),
+                    TaskService.list(selectedTenant!.id),
+                    MeetingService.list(selectedTenant!.id)
+                ]);
+
+                if (!isMounted) return;
+
+                const complianceByCategory = [
+                    { category: 'Penal', score: scoreData.scores.penal, color: '#ef4444', icon: '⚖️' },
+                    { category: 'Laboral', score: scoreData.scores.laboral, color: '#3b82f6', icon: '👥' },
+                    { category: 'Ambiental', score: scoreData.scores.ambiental, color: '#22c55e', icon: '🌱' },
+                    { category: 'Seguridad', score: scoreData.scores.seguridad, color: '#f97316', icon: '🛡️' },
+                ];
+
+                const taskDistribution = [
+                    { name: 'Vencidas', value: stats.overdue, color: '#ef4444' },
+                    { name: 'En Progreso', value: stats.inProgress, color: '#3b82f6' },
+                    { name: 'Completadas', value: stats.completed, color: '#22c55e' },
+                    { name: 'Pendientes', value: stats.pending, color: '#f97316' },
+                ];
+
+                let activity: any[] = [];
+                tasks.forEach(t => activity.push({ id: t.id, type: 'task', title: `Tarea: ${t.description}`, date: t.createdAt, status: t.status }));
+                meetings.forEach(m => activity.push({ id: m.id, type: 'meeting', title: `Reunión: ${m.title}`, date: m.createdAt, status: m.status }));
+                trainings.forEach(t => activity.push({ id: t.id, type: 'training', title: `Capacitación: ${t.title}`, date: t.createdAt, status: t.status }));
+                
+                activity.sort((a, b) => b.date.getTime() - a.date.getTime());
+                const recentActivity = activity.slice(0, 6);
+
+                setData({
+                    stats,
+                    complianceHistory: history,
+                    complianceByCategory,
+                    taskDistribution,
+                    recentActivity,
+                    risks,
+                    trainings: trainings.filter(t => t.status === 'in_progress'),
+                    tasks,
+                    scoreData,
+                });
+            } catch (err) {
+                console.error("Error fetching dashboard data:", err);
+            } finally {
+                if (isMounted) setLoading(false);
+            }
+        }
+        
+        fetchData();
+
+        return () => { isMounted = false; };
     }, [selectedTenant]);
 
-    if (!selectedTenant || !data) return null;
+    if (!selectedTenant) return null;
+    if (loading || !data) return (
+        <div className="flex items-center justify-center min-h-[50vh]">
+            <div className="animate-pulse flex flex-col items-center">
+                <div className="w-12 h-12 border-4 border-primary-200 border-t-primary-600 rounded-full animate-spin"></div>
+                <p className="mt-4 text-slate-500 font-medium">Cargando métricas de cumplimiento...</p>
+            </div>
+        </div>
+    );
 
     const { stats } = data;
     // ✅ 3NF: complianceScore derived from compliance_snapshots, not stored on tenant
@@ -139,7 +208,7 @@ export default function DashboardPage() {
                         <p className="text-primary-300 text-sm">
                             Contacto: {selectedTenant.contactPerson} — {
                                 selectedTenant.contactEmail
-                                    ? selectedTenant.contactEmail.replace(/^(.{2})[^@]*(@.*)$/, '$1***$2')
+                                    ? maskEmail(selectedTenant.contactEmail)
                                     : '—'
                             }
                         </p>
@@ -318,7 +387,7 @@ export default function DashboardPage() {
                 <div className="bg-white rounded-2xl border border-slate-200/60 p-6 shadow-sm">
                     <h2 className="text-lg font-bold text-slate-900 mb-1">Por Categoría</h2>
                     <p className="text-sm text-slate-500 mb-4">Score actual por área</p>
-                    {data.complianceByCategory.some(c => c.score > 0) ? (
+                    {data.complianceByCategory.some((c: any) => c.score > 0) ? (
                         <>
                             <div className="h-48">
                                 <ResponsiveContainer width="100%" height="100%">
@@ -334,7 +403,7 @@ export default function DashboardPage() {
                                             paddingAngle={4}
                                             strokeWidth={0}
                                         >
-                                            {data.complianceByCategory.map((entry, i) => (
+                                            {data.complianceByCategory.map((entry: any, i: number) => (
                                                 <Cell key={i} fill={entry.color} />
                                             ))}
                                         </Pie>
@@ -343,7 +412,7 @@ export default function DashboardPage() {
                                 </ResponsiveContainer>
                             </div>
                             <div className="space-y-2.5 mt-2">
-                                {data.complianceByCategory.map((cat) => (
+                                {data.complianceByCategory.map((cat: any) => (
                                     <div key={cat.category} className="flex items-center gap-3">
                                         <span className="text-lg">{cat.icon}</span>
                                         <span className="text-sm text-slate-700 flex-1">{cat.category}</span>
@@ -379,7 +448,7 @@ export default function DashboardPage() {
                         </div>
                     </div>
                     <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-                        {data.risks.length > 0 ? data.risks.map((risk) => {
+                        {data.risks.length > 0 ? data.risks.map((risk: any) => {
                             const colors = getRiskColor(risk.level);
                             return (
                                 <div key={risk.id} className={`p-4 ${colors.bg} hover:brightness-95 transition-all`}>
@@ -415,7 +484,7 @@ export default function DashboardPage() {
                     <h2 className="text-lg font-bold text-slate-900 mb-1">Distribución de Tareas</h2>
                     <p className="text-sm text-slate-500 mb-4">Por categoría de compliance</p>
                     <div className="h-52">
-                        {data.taskDistribution.some(t => t.value > 0) ? (
+                        {data.taskDistribution.some((t: any) => t.value > 0) ? (
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={data.taskDistribution} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
@@ -423,7 +492,7 @@ export default function DashboardPage() {
                                     <YAxis tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                                     <Tooltip contentStyle={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', fontSize: '13px' }} />
                                     <Bar dataKey="value" name="Tareas" radius={[8, 8, 0, 0]} barSize={40}>
-                                        {data.taskDistribution.map((entry, i) => (
+                                        {data.taskDistribution.map((entry: any, i: number) => (
                                             <Cell key={i} fill={entry.color} />
                                         ))}
                                     </Bar>
@@ -469,7 +538,7 @@ export default function DashboardPage() {
                 </div>
                 {data.trainings.length > 0 ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {data.trainings.slice(0, 6).map((training) => {
+                        {data.trainings.slice(0, 6).map((training: any) => {
                             const progress = Math.round((training.completedParticipants / training.totalParticipants) * 100);
                             const categoryColors: Record<string, string> = {
                                 [ComplianceCategory.PENAL]: 'border-l-red-500 bg-red-50/30',
@@ -509,7 +578,7 @@ export default function DashboardPage() {
                         <h2 className="text-lg font-bold text-slate-900">Actividad Reciente</h2>
                     </div>
                     <div className="divide-y divide-slate-100">
-                        {data.recentActivity.length > 0 ? data.recentActivity.map((activity) => (
+                        {data.recentActivity.length > 0 ? data.recentActivity.map((activity: any) => (
                             <div key={activity.id} className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors">
                                 <div className="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
                                     {getActivityIcon(activity.type)}

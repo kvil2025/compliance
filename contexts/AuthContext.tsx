@@ -12,7 +12,6 @@ import { doc, getDoc, setDoc, serverTimestamp, collection } from 'firebase/fires
 import { z } from 'zod';
 import { auth, db } from '@/lib/firebase';
 import { UserProfile, UserRole } from '@/types';
-import { createSignedSession } from '@/lib/session';
 
 // ═══════════════════════════════════════════════════════════
 // 🔒 EMAILS AUTORIZADOS — Solo vía Firestore (authorized_emails)
@@ -117,6 +116,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                             return;
                         }
 
+                        // Obtener ID Token y enviarlo al servidor para iniciar sesión HttpOnly
+                        const idToken = await firebaseUser.getIdToken();
+                        await fetch('/api/auth/session', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ idToken })
+                        });
+
                         setAuthError(null);
                         setUser(firebaseUser);
 
@@ -187,11 +194,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const signOut = async () => {
         try {
+            await fetch('/api/auth/logout', { method: 'POST' });
             if (demoMode) {
-                // 🍪 Limpiar cookie de sesión demo
-                if (typeof document !== 'undefined') {
-                    document.cookie = 'demo_session=; path=/; max-age=0';
-                }
                 setDemoMode(false);
                 setUser(null);
                 setUserProfile(null);
@@ -208,45 +212,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     const enableDemoMode = async () => {
-        // 🔐 PARCHE C-2 + CR-01: UID único + cookie firmada con HMAC-SHA256
-        const sessionId = crypto.randomUUID(); // Fix ME-06: crypto-secure, no Date.now()
+        try {
+            setLoading(true);
+            // Solicitar al backend la creación de la sesión demo segura
+            const res = await fetch('/api/auth/demo', { method: 'POST' });
+            if (!res.ok) throw new Error('Error al inicializar sesión demo');
+            const { uid } = await res.json();
 
-        const mockUser = {
-            uid: sessionId,
-            email: 'demo@compliance-pro.cl',
-            displayName: 'Usuario Demo',
-            photoURL: '',
-        } as User;
+            const mockUser = {
+                uid: uid,
+                email: 'demo@compliance-pro.cl',
+                displayName: 'Usuario Demo',
+                photoURL: '',
+            } as User;
 
-        const mockProfile: UserProfile = {
-            uid: sessionId,
-            email: 'demo@compliance-pro.cl',
-            displayName: 'Usuario Demo',
-            photoURL: '',
-            role: UserRole.USER,  // Solo lectura — no SUPER_ADMIN
-            tenantId: 'demo-tenant',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-        };
+            const mockProfile: UserProfile = {
+                uid: uid,
+                email: 'demo@compliance-pro.cl',
+                displayName: 'Usuario Demo',
+                photoURL: '',
+                role: UserRole.USER,  // Solo lectura — no SUPER_ADMIN
+                tenantId: 'demo-tenant',
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            };
 
-        // 🍪 FIX CR-01: Cookie firmada con HMAC-SHA256
-        // Ya no se puede falsificar con `document.cookie = 'demo_session=1'`
-        if (typeof document !== 'undefined') {
-            try {
-                const { cookieValue, maxAge } = await createSignedSession(sessionId);
-                document.cookie = `demo_session=${cookieValue}; path=/; SameSite=Strict; max-age=${maxAge}`;
-            } catch (e) {
-                console.error('[AUTH] Error signing demo session cookie:', e);
-                // Fallback: set cookie anyway for demo to work (logged as warning)
-                document.cookie = 'demo_session=unsigned; path=/; SameSite=Strict; max-age=3600';
-            }
+            setDemoMode(true);
+            setUser(mockUser);
+            setUserProfile(mockProfile);
+            setLoading(false);
+            setAuthError(null);
+        } catch (error) {
+            console.error('Failed to enable demo mode', error);
+            setAuthError('Error inicializando el modo demo.');
+            setLoading(false);
         }
-
-        setDemoMode(true);
-        setUser(mockUser);
-        setUserProfile(mockProfile);
-        setLoading(false);
-        setAuthError(null);
     };
 
     const registerDemoLead = async (data: { name: string; email: string; company?: string }) => {

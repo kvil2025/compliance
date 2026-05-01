@@ -35,9 +35,13 @@ export async function middleware(request: NextRequest) {
 
     let isAuthenticated = false;
 
-    // Opción 1: Firebase Auth session cookie (non-empty value)
-    if (sessionCookie?.value && sessionCookie.value.length > 10) {
-        isAuthenticated = true;
+    // Opción 1: Firebase Auth session cookie con firma HMAC verificada
+    if (sessionCookie?.value) {
+        try {
+            isAuthenticated = await verifySignedSession(sessionCookie.value);
+        } catch {
+            isAuthenticated = false;
+        }
     }
 
     // Opción 2: Demo session con firma HMAC verificada

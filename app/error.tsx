@@ -1,14 +1,10 @@
 'use client';
 
 import { useEffect } from 'react';
-import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
-import Link from 'next/link';
+import { AlertCircle, RefreshCcw } from 'lucide-react';
+import { ElguetaLogoCompact } from '@/components/ElguetaLogo';
 
-/**
- * 🛡️ Route Error Boundary (ME-04)
- * Captura errores en rutas individuales sin tumbar toda la app.
- */
-export default function Error({
+export default function ErrorBoundary({
     error,
     reset,
 }: {
@@ -16,43 +12,51 @@ export default function Error({
     reset: () => void;
 }) {
     useEffect(() => {
-        console.error('[ROUTE ERROR]', error);
+        // Enviar a un sistema de tracking (Sentry, etc)
+        console.error('Unhandled App Error:', error);
     }, [error]);
 
     return (
-        <div className="min-h-[60vh] flex items-center justify-center px-4">
-            <div className="text-center max-w-md">
-                <div className="w-16 h-16 bg-red-50 rounded-2xl flex items-center justify-center mx-auto mb-6">
-                    <AlertTriangle className="w-8 h-8 text-red-500" />
+        <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
+            <div className="bg-white rounded-2xl border border-slate-200/60 p-8 max-w-md w-full shadow-lg text-center">
+                <div className="flex justify-center mb-6">
+                    <ElguetaLogoCompact />
                 </div>
-                <h2 className="text-xl font-bold text-slate-900 mb-2">
-                    Algo salió mal
-                </h2>
-                <p className="text-sm text-slate-500 mb-6 leading-relaxed">
-                    No pudimos cargar esta sección. Puedes intentar de nuevo o volver al inicio.
-                    {error.digest && (
-                        <span className="block mt-2 text-xs text-slate-400">
-                            Ref: {error.digest}
-                        </span>
-                    )}
+                
+                <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <AlertCircle className="w-8 h-8" />
+                </div>
+                
+                <h2 className="text-2xl font-bold text-slate-900 mb-2">Algo salió mal</h2>
+                <p className="text-slate-500 mb-6">
+                    Ha ocurrido un error inesperado. Hemos registrado el problema para solucionarlo pronto.
                 </p>
-                <div className="flex items-center justify-center gap-3">
+
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 text-left mb-6 overflow-hidden">
+                    <p className="text-xs font-mono text-slate-600 truncate">
+                        {error.message || 'Error interno de la aplicación'}
+                    </p>
+                    {error.digest && (
+                        <p className="text-xs font-mono text-slate-400 mt-1">
+                            Digest: {error.digest}
+                        </p>
+                    )}
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-3">
                     <button
-                        onClick={reset}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white rounded-xl 
-                                 text-sm font-semibold hover:bg-primary-700 transition-colors shadow-lg shadow-primary-500/25"
+                        onClick={() => window.location.href = '/'}
+                        className="btn-secondary flex-1"
                     >
-                        <RefreshCw className="w-4 h-4" />
+                        Volver al Inicio
+                    </button>
+                    <button
+                        onClick={() => reset()}
+                        className="btn-primary flex-1 inline-flex justify-center items-center gap-2"
+                    >
+                        <RefreshCcw className="w-4 h-4" />
                         Reintentar
                     </button>
-                    <Link
-                        href="/dashboard"
-                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-100 text-slate-700 rounded-xl 
-                                 text-sm font-semibold hover:bg-slate-200 transition-colors"
-                    >
-                        <Home className="w-4 h-4" />
-                        Dashboard
-                    </Link>
                 </div>
             </div>
         </div>

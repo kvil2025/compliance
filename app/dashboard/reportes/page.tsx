@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useTenant } from '@/contexts/TenantContext';
-import { DemoDataService } from '@/lib/demo-data';
 // ✅ FIX: Dynamic import — pdf-generator (36KB) se carga bajo demanda
 // No bloquea el Main Thread al cargar la página
 import type { PDFReportData } from '@/lib/pdf-generator';
@@ -32,6 +31,7 @@ import {
     Flame,
     RefreshCw,
 } from 'lucide-react';
+import { DashboardService, ComplianceService, RiskService, TrainingService, TaskService, MeetingService } from '@/lib/firestore-services';
 
 // ═══════════════════════════════════════════════════════
 // DEMO REPORT HISTORY
@@ -66,6 +66,9 @@ export default function ReportesPage() {
     const [selectedMonth, setSelectedMonth] = useState('2026-02');
     const [generating, setGenerating] = useState(false);
     const [previewOpen, setPreviewOpen] = useState(false);
+    const [data, setData] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
+    
     const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
         compliance: true,
         meetings: true,
@@ -74,25 +77,81 @@ export default function ReportesPage() {
         risks: true,
     });
 
-    const data = useMemo(() => {
-        if (!selectedTenant) return null;
-        return {
-            stats: DemoDataService.getDashboardStats(selectedTenant.id),
-            complianceByCategory: DemoDataService.getComplianceByCategory(selectedTenant.id),
-            complianceHistory: DemoDataService.getComplianceHistory(selectedTenant.id),
-            taskDistribution: DemoDataService.getTaskDistribution(selectedTenant.id),
-            risks: DemoDataService.getRisks(selectedTenant.id),
-            trainings: DemoDataService.getActiveTrainings(selectedTenant.id),
-            tasks: DemoDataService.getTasks(selectedTenant.id),
-            meetings: DemoDataService.getMeetings(selectedTenant.id),
-        };
+    useEffect(() => {
+        if (!selectedTenant) return;
+        let isMounted = true;
+
+        async function fetchData() {
+            setLoading(true);
+            try {
+                const [
+                    stats,
+                    history,
+                    scoreData,
+                    risks,
+                    trainings,
+                    tasks,
+                    meetings
+                ] = await Promise.all([
+                    DashboardService.getStats(selectedTenant!.id),
+                    ComplianceService.getHistory(selectedTenant!.id, 12),
+                    ComplianceService.calculateScore(selectedTenant!.id),
+                    RiskService.list(selectedTenant!.id),
+                    TrainingService.list(selectedTenant!.id),
+                    TaskService.list(selectedTenant!.id),
+                    MeetingService.list(selectedTenant!.id)
+                ]);
+
+                if (!isMounted) return;
+
+                const complianceByCategory = [
+                    { category: 'Penal', score: scoreData.scores.penal, color: '#ef4444', icon: '⚖️' },
+                    { category: 'Laboral', score: scoreData.scores.laboral, color: '#3b82f6', icon: '👥' },
+                    { category: 'Ambiental', score: scoreData.scores.ambiental, color: '#22c55e', icon: '🌱' },
+                    { category: 'Seguridad', score: scoreData.scores.seguridad, color: '#f97316', icon: '🛡️' },
+                ];
+
+                const taskDistribution = [
+                    { name: 'Vencidas', value: stats.overdue, color: '#ef4444' },
+                    { name: 'En Progreso', value: stats.inProgress, color: '#3b82f6' },
+                    { name: 'Completadas', value: stats.completed, color: '#22c55e' },
+                    { name: 'Pendientes', value: stats.pending, color: '#f97316' },
+                ];
+
+                setData({
+                    stats,
+                    complianceByCategory,
+                    complianceHistory: history,
+                    taskDistribution,
+                    risks: risks.filter(r => r.status === 'open'),
+                    trainings,
+                    tasks,
+                    meetings,
+                });
+            } catch (err) {
+                console.error("Error fetching report data:", err);
+            } finally {
+                if (isMounted) setLoading(false);
+            }
+        }
+        
+        fetchData();
+
+        return () => { isMounted = false; };
     }, [selectedTenant]);
 
-    if (!selectedTenant || !data) return null;
+    if (!selectedTenant) return null;
+    if (loading || !data) return (
+        <div className="flex items-center justify-center min-h-[50vh]">
+            <div className="animate-pulse flex flex-col items-center">
+                <div className="w-12 h-12 border-4 border-primary-200 border-t-primary-600 rounded-full animate-spin"></div>
+                <p className="mt-4 text-slate-500 font-medium">Cargando datos para el reporte...</p>
+            </div>
+        </div>
+    );
 
-    const { stats } = data;
+    const { stats, complianceHistory } = data;
     // ✅ 3NF: complianceScore derived, not stored on tenant
-    const complianceHistory = selectedTenant ? DemoDataService.getComplianceHistory(selectedTenant.id) : [];
     const complianceScore = complianceHistory.length > 0
         ? complianceHistory[complianceHistory.length - 1].total
         : 0;
@@ -121,7 +180,7 @@ export default function ReportesPage() {
                 stats,
                 complianceByCategory: data!.complianceByCategory,
                 complianceHistory: data!.complianceHistory,
-                tasks: data!.tasks.map(t => ({
+                tasks: data!.tasks.map((t: any) => ({
                     description: t.description,
                     responsible: t.responsible,
                     dueDate: t.dueDate,
@@ -129,7 +188,7 @@ export default function ReportesPage() {
                     priority: t.priority,
                     category: t.category,
                 })),
-                trainings: data!.trainings.map(t => ({
+                trainings: data!.trainings.map((t: any) => ({
                     title: t.title,
                     category: t.category as string,
                     totalParticipants: t.totalParticipants,
@@ -137,14 +196,14 @@ export default function ReportesPage() {
                     dueDate: t.dueDate,
                     status: t.status,
                 })),
-                risks: data!.risks.map(r => ({
+                risks: data!.risks.map((r: any) => ({
                     area: r.area,
                     description: r.description,
                     level: r.level,
                     category: r.category as string,
                     daysOpen: r.daysOpen,
                 })),
-                meetings: data!.meetings.map(m => ({
+                meetings: data!.meetings.map((m: any) => ({
                     title: m.title,
                     date: m.date,
                     attendeesCount: m.attendeesCount,
@@ -257,7 +316,7 @@ export default function ReportesPage() {
                                     { value: 'monthly', label: 'Mensual', desc: 'Resumen del mes', icon: Calendar },
                                     { value: 'quarterly', label: 'Trimestral', desc: 'Análisis 3 meses', icon: BarChart3 },
                                     { value: 'annual', label: 'Anual', desc: 'Informe completo', icon: FileText },
-                                ].map((opt) => {
+                                ].map((opt: any) => {
                                     const Icon = opt.icon;
                                     return (
                                         <button
@@ -305,7 +364,7 @@ export default function ReportesPage() {
                                     { key: 'tasks', label: 'Compromisos y Tareas', icon: ListTodo },
                                     { key: 'trainings', label: 'Capacitaciones', icon: GraduationCap },
                                     { key: 'risks', label: 'Alertas y Riesgos', icon: AlertTriangle },
-                                ].map((section) => {
+                                ].map((section: any) => {
                                     const Icon = section.icon;
                                     return (
                                         <label
@@ -416,7 +475,7 @@ export default function ReportesPage() {
                                             Score de Cumplimiento por Categoría
                                         </h3>
                                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-                                            {data.complianceByCategory.map((cat) => (
+                                            {data.complianceByCategory.map((cat: any) => (
                                                 <div key={cat.category} className="bg-slate-50 rounded-xl p-4 text-center">
                                                     <span className="text-2xl">{cat.icon}</span>
                                                     <p className="text-2xl font-bold text-slate-900 mt-1">{cat.score}%</p>
@@ -435,7 +494,7 @@ export default function ReportesPage() {
                                                     <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} />
                                                     <Tooltip contentStyle={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px' }} />
                                                     <Bar dataKey="score" name="Score %" radius={[8, 8, 0, 0]} barSize={50}>
-                                                        {data.complianceByCategory.map((entry, i) => (
+                                                        {data.complianceByCategory.map((entry: any, i: number) => (
                                                             <Cell key={i} fill={entry.color} />
                                                         ))}
                                                     </Bar>
@@ -503,7 +562,7 @@ export default function ReportesPage() {
                                             <ResponsiveContainer width="100%" height="100%">
                                                 <PieChart>
                                                     <Pie data={data.taskDistribution} cx="50%" cy="50%" outerRadius={65} dataKey="value" nameKey="name" label>
-                                                        {data.taskDistribution.map((entry, i) => (
+                                                        {data.taskDistribution.map((entry: any, i: number) => (
                                                             <Cell key={i} fill={entry.color} />
                                                         ))}
                                                     </Pie>
@@ -522,7 +581,7 @@ export default function ReportesPage() {
                                             Capacitaciones
                                         </h3>
                                         <div className="space-y-3">
-                                            {data.trainings.map((t) => {
+                                            {data.trainings.map((t: any) => {
                                                 const progress = Math.round((t.completedParticipants / t.totalParticipants) * 100);
                                                 return (
                                                     <div key={t.id} className="bg-slate-50 rounded-xl p-4">
@@ -553,7 +612,7 @@ export default function ReportesPage() {
                                             Alertas y Riesgos Activos
                                         </h3>
                                         <div className="space-y-2">
-                                            {data.risks.map((risk) => {
+                                            {data.risks.map((risk: any) => {
                                                 const levelColors: Record<string, string> = {
                                                     critical: 'bg-red-50 border-l-red-500',
                                                     high: 'bg-orange-50 border-l-orange-500',
@@ -606,7 +665,7 @@ export default function ReportesPage() {
                         <p className="text-sm text-slate-500">Historial de informes de {selectedTenant.name}</p>
                     </div>
                     <div className="divide-y divide-slate-100">
-                        {DEMO_REPORTS.map((report) => (
+                        {DEMO_REPORTS.map((report: any) => (
                             <div key={report.id} className="flex items-center gap-4 p-5 hover:bg-slate-50 transition-colors">
                                 <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center flex-shrink-0">
                                     <FileText className="w-6 h-6 text-slate-500" />
