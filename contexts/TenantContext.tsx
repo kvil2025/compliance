@@ -1,7 +1,8 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import { collection, query, getDocs, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, where, orderBy } from 'firebase/firestore';
+import { collection, query, getDocs, doc, setDoc, updateDoc, serverTimestamp, where, orderBy } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
 import { toast } from '@/lib/toast';
 import { logCreate, logUpdate, logDelete } from '@/lib/audit';
 import { db } from '@/lib/firebase';
@@ -22,28 +23,6 @@ interface TenantContextType {
     deleteTenant: (tenantId: string) => Promise<void>;
     refreshTenants: () => Promise<void>;
     clearSelection: () => void;
-}
-
-// ============================================
-// DEMO DATA
-// ✅ FIX: Los datos demo con PII ahora están en /api/demo-data (server-side)
-// Solo se cargan bajo demanda, no se incluyen en el bundle JS
-// ============================================
-
-async function fetchDemoTenants(): Promise<Tenant[]> {
-    try {
-        const res = await fetch('/api/demo-data?type=tenants');
-        if (!res.ok) throw new Error('Failed to fetch demo data');
-        const data = await res.json();
-        return (data.tenants || []).map((t: any) => ({
-            ...t,
-            createdAt: new Date(t.createdAt),
-            updatedAt: new Date(t.updatedAt),
-        }));
-    } catch (err) {
-        console.warn('Could not fetch demo tenants from API:', err);
-        return [];
-    }
 }
 
 // ============================================
@@ -90,15 +69,12 @@ export function TenantProvider({ children }: { children: ReactNode }) {
                     })) as Tenant[];
                     setTenants(firestoreTenants);
                 } else {
-                    // ✅ FIX: Cargar demo data desde API server-side
-                    const demoTenants = await fetchDemoTenants();
-                    setTenants(demoTenants);
+                    setTenants([]);
                 }
             }
         } catch (err) {
-            console.warn('Using demo tenants (Firestore unavailable):', err);
-            const demoTenants = await fetchDemoTenants();
-            setTenants(demoTenants);
+            console.error('Error fetching tenants:', err);
+            setError('Error al cargar las empresas.');
         } finally {
             setLoading(false);
         }
@@ -191,15 +167,33 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
     const deleteTenant = useCallback(async (tenantId: string) => {
         try {
-            if (db) {
-                await deleteDoc(doc(db, 'tenants', tenantId));
-                // ✅ Audit log
-                logDelete('', '', 'tenants', tenantId, tenantId);
-                toast.success('Empresa eliminada');
+            // ✅ IM-01: Cascade delete via API Route (firebase-admin borra hijos en orden correcto)
+            const firebaseAuth = getAuth();
+            const idToken = await firebaseAuth.currentUser?.getIdToken();
+
+            if (!idToken) {
+                toast.error('No se pudo autenticar. Cierra sesión e intenta de nuevo.');
+                throw new Error('No auth token available');
             }
-        } catch (err) {
+
+            const res = await fetch(`/api/tenants/${tenantId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${idToken}`,
+                },
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || 'Error al eliminar empresa');
+            }
+
+            // ✅ Audit log
+            logDelete('', '', 'tenants', tenantId, tenantId);
+            toast.success('Empresa y todos sus datos eliminados correctamente');
+        } catch (err: any) {
             console.error('Error deleting tenant:', err);
-            toast.error('Error al eliminar la empresa.');
+            toast.error(err.message || 'Error al eliminar la empresa.');
             throw err;
         }
 
@@ -209,6 +203,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
             localStorage.removeItem('selectedTenantId');
         }
     }, [selectedTenant]);
+
 
     return (
         <TenantContext.Provider

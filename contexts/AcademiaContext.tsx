@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { collection, query, getDocs, doc, setDoc, deleteDoc, serverTimestamp, where } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
 import { db } from '@/lib/firebase';
 import { toast } from '@/lib/toast';
 import type { ComplianceCategory } from '@/types';
@@ -42,7 +43,7 @@ interface AcademiaContextType {
     loading: boolean;
     addCourse: (data: CourseFormData) => Course;
     updateCourse: (courseId: string, data: Partial<CourseFormData>) => void;
-    deleteCourse: (courseId: string) => void;
+    deleteCourse: (courseId: string) => Promise<void>;
     addModule: (courseId: string, data: ModuleFormData) => DemoModule | null;
     updateModule: (courseId: string, moduleId: string, data: Partial<ModuleFormData>) => void;
     deleteModule: (courseId: string, moduleId: string) => void;
@@ -218,12 +219,31 @@ export function AcademiaProvider({ children }: { children: ReactNode }) {
         }));
     }, []);
 
-    const deleteCourse = useCallback((courseId: string) => {
-        // ✅ Delete from Firestore
-        if (db) {
-            deleteDoc(doc(db, 'courses', courseId))
-                .catch(err => console.error('Error deleting course from Firestore:', err));
+    const deleteCourse = useCallback(async (courseId: string) => {
+        try {
+            // ✅ IM-01: Cascade delete — borra course + modules subcollection + enrollments
+            const firebaseAuth = getAuth();
+            const idToken = await firebaseAuth.currentUser?.getIdToken();
+
+            if (idToken) {
+                const res = await fetch(`/api/courses/${courseId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${idToken}` },
+                });
+                if (!res.ok) {
+                    console.error('[deleteCourse] API error:', await res.text());
+                }
+            } else {
+                // Fallback: solo borra el doc principal si no hay token
+                // (e.g. modo demo sin Firebase Auth real)
+                if (db) {
+                    await deleteDoc(doc(db, 'courses', courseId));
+                }
+            }
+        } catch (err) {
+            console.error('Error deleting course:', err);
         }
+
         setCourses(prev => prev.filter(c => c.id !== courseId));
         toast.success('Curso eliminado');
     }, []);
