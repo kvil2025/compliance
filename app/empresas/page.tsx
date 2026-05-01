@@ -53,7 +53,7 @@ function getScoreBg(score: number): string {
 }
 
 export default function EmpresasPage() {
-    const { tenants, selectTenant, loading } = useTenant();
+    const { tenants, selectTenant, loading, error } = useTenant();
     const router = useRouter();
     const [searchQuery, setSearchQuery] = useState('');
     const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -199,7 +199,19 @@ export default function EmpresasPage() {
                 </div>
 
                 {/* Tenant Cards Grid */}
-                {loading ? (
+                {error ? (
+                    <div className="text-center py-20">
+                        <AlertCircle className="w-12 h-12 text-red-300 mx-auto mb-4" />
+                        <h3 className="text-lg font-semibold text-slate-700 mb-2">Error al cargar empresas</h3>
+                        <p className="text-slate-500 mb-6 max-w-md mx-auto">{error}</p>
+                        <button
+                            onClick={() => window.location.reload()}
+                            className="btn-primary inline-flex items-center gap-2"
+                        >
+                            Reintentar
+                        </button>
+                    </div>
+                ) : loading ? (
                     <div className="flex items-center justify-center py-20">
                         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600"></div>
                     </div>
