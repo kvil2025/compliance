@@ -117,10 +117,10 @@ export const DEFAULT_COURSES: Course[] = [
             'Aplicar las obligaciones del empleador en la práctica',
         ],
         modules: [
-            { id: 'mod-001', title: '¿Qué es la Ley Karin?', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Introducción a la Ley 21.643 y sus principales cambios al Código del Trabajo.' },
-            { id: 'mod-002', title: 'Tipos de Acoso y Violencia', duration: 30, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Identificación de conductas de acoso laboral, sexual y violencia en el trabajo.' },
-            { id: 'mod-003', title: 'Protocolo de Denuncia', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Procedimiento paso a paso para realizar una denuncia de acoso o violencia.' },
-            { id: 'mod-004', title: 'Rol del Empleador', duration: 15, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Obligaciones y responsabilidades del empleador ante situaciones de acoso.' },
+            { id: 'mod-001', title: '¿Qué es la Ley Karin?', duration: 25, youtubeId: '', completed: true, description: 'Introducción a la Ley 21.643 y sus principales cambios al Código del Trabajo.' },
+            { id: 'mod-002', title: 'Tipos de Acoso y Violencia', duration: 30, youtubeId: '', completed: true, description: 'Identificación de conductas de acoso laboral, sexual y violencia en el trabajo.' },
+            { id: 'mod-003', title: 'Protocolo de Denuncia', duration: 20, youtubeId: '', completed: false, description: 'Procedimiento paso a paso para realizar una denuncia de acoso o violencia.' },
+            { id: 'mod-004', title: 'Rol del Empleador', duration: 15, youtubeId: '', completed: false, description: 'Obligaciones y responsabilidades del empleador ante situaciones de acoso.' },
         ],
     }),
     demoCourse({
@@ -147,11 +147,11 @@ export const DEFAULT_COURSES: Course[] = [
             'Realizar due diligence a terceros y proveedores',
         ],
         modules: [
-            { id: 'mod-005', title: 'Introducción al MPD', duration: 30, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Fundamentos de la responsabilidad penal de las personas jurídicas en Chile.' },
-            { id: 'mod-006', title: 'Delitos Base', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Catálogo de delitos cubiertos por la Ley 20.393 y sus implicaciones.' },
-            { id: 'mod-007', title: 'Canal de Denuncias', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Implementación y gestión del canal de denuncias anónimo.' },
-            { id: 'mod-008', title: 'Due Diligence', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Procesos de debida diligencia para terceros y proveedores.' },
-            { id: 'mod-009', title: 'Caso Práctico', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Análisis de casos reales de responsabilidad penal empresarial.' },
+            { id: 'mod-005', title: 'Introducción al MPD', duration: 30, youtubeId: '', completed: true, description: 'Fundamentos de la responsabilidad penal de las personas jurídicas en Chile.' },
+            { id: 'mod-006', title: 'Delitos Base', duration: 25, youtubeId: '', completed: false, description: 'Catálogo de delitos cubiertos por la Ley 20.393 y sus implicaciones.' },
+            { id: 'mod-007', title: 'Canal de Denuncias', duration: 20, youtubeId: '', completed: false, description: 'Implementación y gestión del canal de denuncias anónimo.' },
+            { id: 'mod-008', title: 'Due Diligence', duration: 25, youtubeId: '', completed: false, description: 'Procesos de debida diligencia para terceros y proveedores.' },
+            { id: 'mod-009', title: 'Caso Práctico', duration: 20, youtubeId: '', completed: false, description: 'Análisis de casos reales de responsabilidad penal empresarial.' },
         ],
     }),
     demoCourse({
@@ -177,9 +177,9 @@ export const DEFAULT_COURSES: Course[] = [
             'Trabajar de forma segura en espacios confinados',
         ],
         modules: [
-            { id: 'mod-010', title: 'EPP Nivel Básico', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Uso correcto del equipo de protección personal en faena.' },
-            { id: 'mod-011', title: 'Protocolo de Emergencias', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Planes de evacuación y respuesta ante emergencias.' },
-            { id: 'mod-012', title: 'Espacios Confinados', duration: 20, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Seguridad en trabajos dentro de espacios confinados.' },
+            { id: 'mod-010', title: 'EPP Nivel Básico', duration: 20, youtubeId: '', completed: true, description: 'Uso correcto del equipo de protección personal en faena.' },
+            { id: 'mod-011', title: 'Protocolo de Emergencias', duration: 20, youtubeId: '', completed: true, description: 'Planes de evacuación y respuesta ante emergencias.' },
+            { id: 'mod-012', title: 'Espacios Confinados', duration: 20, youtubeId: '', completed: true, description: 'Seguridad en trabajos dentro de espacios confinados.' },
         ],
     }),
     demoCourse({
@@ -205,9 +205,9 @@ export const DEFAULT_COURSES: Course[] = [
             'Elaborar reportes ambientales',
         ],
         modules: [
-            { id: 'mod-013', title: 'Fundamentos ISO 14001', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Estructura y principios de la norma ISO 14001.' },
-            { id: 'mod-014', title: 'Aspectos Ambientales', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Identificación y evaluación de aspectos ambientales significativos.' },
-            { id: 'mod-015', title: 'Reportes Ambientales', duration: 25, youtubeId: 'dQw4w9WgXcQ', completed: false, description: 'Elaboración de informes ambientales según normativa.' },
+            { id: 'mod-013', title: 'Fundamentos ISO 14001', duration: 25, youtubeId: '', completed: false, description: 'Estructura y principios de la norma ISO 14001.' },
+            { id: 'mod-014', title: 'Aspectos Ambientales', duration: 25, youtubeId: '', completed: false, description: 'Identificación y evaluación de aspectos ambientales significativos.' },
+            { id: 'mod-015', title: 'Reportes Ambientales', duration: 25, youtubeId: '', completed: false, description: 'Elaboración de informes ambientales según normativa.' },
         ],
     }),
     demoCourse({
@@ -233,9 +233,9 @@ export const DEFAULT_COURSES: Course[] = [
             'Analizar casos emblemáticos',
         ],
         modules: [
-            { id: 'mod-016', title: 'Ética y Compliance', duration: 15, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Relación entre ética empresarial y programas de compliance.' },
-            { id: 'mod-017', title: 'Gobierno Corporativo', duration: 15, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Estructura de gobierno corporativo y su rol en compliance.' },
-            { id: 'mod-018', title: 'Casos de Estudio', duration: 15, youtubeId: 'dQw4w9WgXcQ', completed: true, description: 'Análisis de casos emblemáticos de compliance corporativo.' },
+            { id: 'mod-016', title: 'Ética y Compliance', duration: 15, youtubeId: '', completed: true, description: 'Relación entre ética empresarial y programas de compliance.' },
+            { id: 'mod-017', title: 'Gobierno Corporativo', duration: 15, youtubeId: '', completed: true, description: 'Estructura de gobierno corporativo y su rol en compliance.' },
+            { id: 'mod-018', title: 'Casos de Estudio', duration: 15, youtubeId: '', completed: true, description: 'Análisis de casos emblemáticos de compliance corporativo.' },
         ],
     }),
 ];

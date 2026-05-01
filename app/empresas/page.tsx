@@ -6,6 +6,7 @@ import { useTenant } from '@/contexts/TenantContext';
 import { maskRut, maskName } from '@/lib/crypto';
 import type { Tenant } from '@/types';
 import { ElguetaLogoCompact } from '@/components/ElguetaLogo';
+import { SkeletonCard } from '@/components/SkeletonLoaders';
 import { useAuth } from '@/contexts/AuthContext';
 import {
     Building2,
@@ -212,8 +213,10 @@ export default function EmpresasPage() {
                         </button>
                     </div>
                 ) : loading ? (
-                    <div className="flex items-center justify-center py-20">
-                        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600"></div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                        <SkeletonCard />
+                        <SkeletonCard />
+                        <SkeletonCard />
                     </div>
                 ) : filteredTenants.length === 0 ? (
                     <div className="text-center py-20">
