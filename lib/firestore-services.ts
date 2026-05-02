@@ -16,6 +16,7 @@ import {
     doc, addDoc, updateDoc, deleteDoc, serverTimestamp,
     Timestamp, limit as firestoreLimit, startAfter,
     QueryConstraint, QueryDocumentSnapshot, DocumentData,
+    getCountFromServer,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type {
@@ -428,6 +429,41 @@ export const DashboardService = {
             completedTrainings: trainingStats.completed,
             criticalRisks: risks.filter(r => r.level === 'critical').length,
             highRisks: risks.filter(r => r.level === 'high').length,
+        };
+    },
+};
+
+// ─── Tenant Counters ────────────────────────────────────────────
+// Uses Firestore COUNT aggregation — O(1), no document reads
+
+export interface TenantCounters {
+    meetings: number;
+    trainings: number;
+    users: number;
+    courses: number;
+}
+
+export const TenantService = {
+    /**
+     * Obtiene los counters de un tenant usando COUNT aggregation de Firestore.
+     * No descarga documentos — O(1) en costo de lecturas.
+     * BUG-01: Fix para counters "—" en empresas/page.tsx
+     */
+    async getCounters(tenantId: string): Promise<TenantCounters> {
+        const tenantFilter = where('tenantId', '==', tenantId);
+
+        const [meetingsSnap, trainingsSnap, usersSnap, coursesSnap] = await Promise.all([
+            getCountFromServer(query(collection(db, 'meetings'), tenantFilter)),
+            getCountFromServer(query(collection(db, 'trainings'), tenantFilter)),
+            getCountFromServer(query(collection(db, 'users'), tenantFilter)),
+            getCountFromServer(query(collection(db, 'courses'), tenantFilter)),
+        ]);
+
+        return {
+            meetings: meetingsSnap.data().count,
+            trainings: trainingsSnap.data().count,
+            users: usersSnap.data().count,
+            courses: coursesSnap.data().count,
         };
     },
 };

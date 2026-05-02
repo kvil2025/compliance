@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTenant } from '@/contexts/TenantContext';
 import { maskRut, maskName } from '@/lib/crypto';
@@ -8,6 +8,7 @@ import type { Tenant } from '@/types';
 import { ElguetaLogoCompact } from '@/components/ElguetaLogo';
 import { SkeletonCard } from '@/components/SkeletonLoaders';
 import { useAuth } from '@/contexts/AuthContext';
+import { TenantService, type TenantCounters } from '@/lib/firestore-services';
 import {
     Building2,
     Plus,
@@ -52,6 +53,128 @@ function getScoreBg(score: number): string {
     if (score >= 50) return 'bg-amber-500';
     return 'bg-red-500';
 }
+
+// ── useTenantCounters ──────────────────────────────────────────
+// Carga los counters reales de un tenant con COUNT aggregation.
+// Se llama una vez por tarjeta, en paralelo para todas las empresas.
+function useTenantCounters(tenantId: string) {
+    const [counters, setCounters] = useState<TenantCounters | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        TenantService.getCounters(tenantId)
+            .then(data => { if (!cancelled) setCounters(data); })
+            .catch(() => { /* silently fail — muestra — si error */ });
+        return () => { cancelled = true; };
+    }, [tenantId]);
+
+    return counters;
+}
+
+// ── TenantCard ──────────────────────────────────────────
+function TenantCard({
+    tenant,
+    IndustryIcon,
+    statusInfo,
+    onSelect,
+}: {
+    tenant: Tenant;
+    IndustryIcon: React.ElementType;
+    statusInfo: { bg: string; text: string; label: string };
+    onSelect: () => void;
+}) {
+    // BUG-01: Real counters via Firestore COUNT aggregation (O(1))
+    const counters = useTenantCounters(tenant.id);
+
+    return (
+        <button
+            onClick={onSelect}
+            className="bg-white rounded-2xl border border-slate-200/60 p-6 shadow-sm
+                     hover:shadow-xl hover:border-primary-200 hover:scale-[1.02]
+                     transition-all duration-300 text-left group w-full"
+        >
+            {/* Header */}
+            <div className="flex items-start justify-between mb-4">
+                <div className="flex items-center gap-3">
+                    <div className="p-3 bg-gradient-to-br from-primary-50 to-primary-100 rounded-xl group-hover:from-primary-100 group-hover:to-primary-200 transition-colors">
+                        <IndustryIcon className="w-6 h-6 text-primary-700" />
+                    </div>
+                    <div className="min-w-0">
+                        <h3 className="font-bold text-slate-900 truncate group-hover:text-primary-700 transition-colors">
+                            {tenant.name}
+                        </h3>
+                        <p className="text-sm text-slate-500">{maskRut(tenant.rut)}</p>
+                    </div>
+                </div>
+                <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-primary-500 group-hover:translate-x-1 transition-all flex-shrink-0" />
+            </div>
+
+            {/* Status + Industry */}
+            <div className="flex items-center gap-2 mb-4">
+                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusInfo.bg} ${statusInfo.text}`}>
+                    {statusInfo.label}
+                </span>
+                <span className="text-xs text-slate-400">•</span>
+                <span className="text-xs text-slate-500">{tenant.industry}</span>
+            </div>
+
+            {/* Location */}
+            <div className="flex items-center gap-2 text-sm text-slate-500 mb-4">
+                <MapPin className="w-4 h-4 text-slate-400" />
+                <span>{tenant.city}, {tenant.region}</span>
+            </div>
+
+            {/* Compliance Score placeholder */}
+            <div className="mb-4">
+                <div className="flex items-center justify-between text-sm mb-1.5">
+                    <span className="text-slate-600">Cumplimiento</span>
+                    <span className="font-bold text-slate-400">—</span>
+                </div>
+                <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-slate-200 rounded-full transition-all duration-700" style={{ width: '0%' }} />
+                </div>
+            </div>
+
+            {/* Stats Row — real counters via COUNT aggregation */}
+            <div className="grid grid-cols-3 gap-3 pt-4 border-t border-slate-100">
+                <div className="text-center">
+                    <div className="flex items-center justify-center gap-1 mb-1">
+                        <Users className="w-3.5 h-3.5 text-slate-400" />
+                    </div>
+                    <p className="text-lg font-bold text-slate-900">
+                        {counters ? counters.users : <span className="text-slate-300">—</span>}
+                    </p>
+                    <p className="text-[11px] text-slate-500">Empleados</p>
+                </div>
+                <div className="text-center">
+                    <div className="flex items-center justify-center gap-1 mb-1">
+                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                    </div>
+                    <p className="text-lg font-bold text-slate-900">
+                        {counters ? counters.meetings : <span className="text-slate-300">—</span>}
+                    </p>
+                    <p className="text-[11px] text-slate-500">Reuniones</p>
+                </div>
+                <div className="text-center">
+                    <div className="flex items-center justify-center gap-1 mb-1">
+                        <TrendingUp className="w-3.5 h-3.5 text-slate-400" />
+                    </div>
+                    <p className="text-lg font-bold text-slate-900">
+                        {counters ? counters.trainings : <span className="text-slate-300">—</span>}
+                    </p>
+                    <p className="text-[11px] text-slate-500">Capacitaciones</p>
+                </div>
+            </div>
+
+            {/* Contact */}
+            <div className="mt-4 pt-3 border-t border-slate-100">
+                <p className="text-xs text-slate-400 mb-0.5">Contacto</p>
+                <p className="text-sm font-medium text-slate-700">{maskName(tenant.contactPerson)}</p>
+            </div>
+        </button>
+    );
+}
+
 
 export default function EmpresasPage() {
     const { tenants, selectTenant, loading, error } = useTenant();
@@ -246,91 +369,16 @@ export default function EmpresasPage() {
                             const statusInfo = statusColors[tenant.status] || statusColors.active;
 
                             return (
-                                <button
+                                <TenantCard
                                     key={tenant.id}
-                                    onClick={() => handleSelectTenant(tenant)}
-                                    className="bg-white rounded-2xl border border-slate-200/60 p-6 shadow-sm 
-                                             hover:shadow-xl hover:border-primary-200 hover:scale-[1.02] 
-                                             transition-all duration-300 text-left group"
-                                >
-                                    {/* Header */}
-                                    <div className="flex items-start justify-between mb-4">
-                                        <div className="flex items-center gap-3">
-                                            <div className="p-3 bg-gradient-to-br from-primary-50 to-primary-100 rounded-xl group-hover:from-primary-100 group-hover:to-primary-200 transition-colors">
-                                                <IndustryIcon className="w-6 h-6 text-primary-700" />
-                                            </div>
-                                            <div className="min-w-0">
-                                                <h3 className="font-bold text-slate-900 truncate group-hover:text-primary-700 transition-colors">
-                                                    {tenant.name}
-                                                </h3>
-                                                <p className="text-sm text-slate-500">{maskRut(tenant.rut)}</p>
-                                            </div>
-                                        </div>
-                                        <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-primary-500 group-hover:translate-x-1 transition-all flex-shrink-0" />
-                                    </div>
-
-                                    {/* Status + Industry */}
-                                    <div className="flex items-center gap-2 mb-4">
-                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusInfo.bg} ${statusInfo.text}`}>
-                                            {statusInfo.label}
-                                        </span>
-                                        <span className="text-xs text-slate-400">•</span>
-                                        <span className="text-xs text-slate-500">{tenant.industry}</span>
-                                    </div>
-
-                                    {/* Location */}
-                                    <div className="flex items-center gap-2 text-sm text-slate-500 mb-4">
-                                        <MapPin className="w-4 h-4 text-slate-400" />
-                                        <span>{tenant.city}, {tenant.region}</span>
-                                    </div>
-
-                                    {/* Compliance Score — ✅ 3NF: will use compliance_snapshots */}
-                                    <div className="mb-4">
-                                        <div className="flex items-center justify-between text-sm mb-1.5">
-                                            <span className="text-slate-600">Cumplimiento</span>
-                                            <span className="font-bold text-slate-400">—</span>
-                                        </div>
-                                        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                                            <div
-                                                className="h-full bg-slate-200 rounded-full transition-all duration-700"
-                                                style={{ width: '0%' }}
-                                            />
-                                        </div>
-                                    </div>
-
-                                    {/* Stats Row — ✅ 3NF: counters calculated from real data */}
-                                    <div className="grid grid-cols-3 gap-3 pt-4 border-t border-slate-100">
-                                        <div className="text-center">
-                                            <div className="flex items-center justify-center gap-1 mb-1">
-                                                <Users className="w-3.5 h-3.5 text-slate-400" />
-                                            </div>
-                                            <p className="text-lg font-bold text-slate-900">—</p>
-                                            <p className="text-[11px] text-slate-500">Empleados</p>
-                                        </div>
-                                        <div className="text-center">
-                                            <div className="flex items-center justify-center gap-1 mb-1">
-                                                <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                                            </div>
-                                            <p className="text-lg font-bold text-slate-900">—</p>
-                                            <p className="text-[11px] text-slate-500">Reuniones</p>
-                                        </div>
-                                        <div className="text-center">
-                                            <div className="flex items-center justify-center gap-1 mb-1">
-                                                <TrendingUp className="w-3.5 h-3.5 text-slate-400" />
-                                            </div>
-                                            <p className="text-lg font-bold text-slate-900">—</p>
-                                            <p className="text-[11px] text-slate-500">Capacitaciones</p>
-                                        </div>
-                                    </div>
-
-                                    {/* Contact */}
-                                    <div className="mt-4 pt-3 border-t border-slate-100">
-                                        <p className="text-xs text-slate-400 mb-0.5">Contacto</p>
-                                        <p className="text-sm font-medium text-slate-700">{maskName(tenant.contactPerson)}</p>
-                                    </div>
-                                </button>
+                                    tenant={tenant}
+                                    IndustryIcon={IndustryIcon}
+                                    statusInfo={statusInfo}
+                                    onSelect={() => handleSelectTenant(tenant)}
+                                />
                             );
                         })}
+
 
                         {/* Add new company card */}
                         <button
