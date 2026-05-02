@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useTenant } from '@/contexts/TenantContext';
-import { SkeletonCard, SkeletonStatsGrid } from '@/components/SkeletonLoaders';
+import { usePaginatedMeetings } from '@/lib/usePagination';
+import { SkeletonCard } from '@/components/SkeletonLoaders';
 import {
     Calendar,
     Plus,
@@ -17,187 +18,78 @@ import {
     Mic,
     FileAudio,
     ChevronRight,
+    RefreshCw,
+    Loader2,
 } from 'lucide-react';
 import { MeetingStatus } from '@/types';
 import Link from 'next/link';
 
 // ═══════════════════════════════════════════════════════════
-// DEMO DATA — Reuniones de ejemplo por tenant
+// BITÁCORA DE REUNIONES — Firestore + Paginación (ME-07)
 // ═══════════════════════════════════════════════════════════
-interface MeetingSummary {
-    id: string;
-    tenantId: string;
-    title: string;
-    date: Date;
-    time: string;
-    location: string;
-    attendeesCount: number;
-    topicsCount: number;
-    agreementsCount: number;
-    nextStepsCount: number;
-    status: MeetingStatus;
-    hasAudio: boolean;
-    hasTranscript: boolean;
-    duration: number; // minutes
-}
 
-const DEMO_MEETINGS: MeetingSummary[] = [
-    {
-        id: 'meet-001',
-        tenantId: 'tenant-001',
-        title: 'Reunión Quincenal Comité de Cumplimiento',
-        date: new Date('2026-02-14'),
-        time: '10:00',
-        location: 'Sala de Directorio, Piso 5',
-        attendeesCount: 8,
-        topicsCount: 4,
-        agreementsCount: 3,
-        nextStepsCount: 5,
-        status: MeetingStatus.COMPLETED,
-        hasAudio: true,
-        hasTranscript: true,
-        duration: 75,
-    },
-    {
-        id: 'meet-002',
-        tenantId: 'tenant-001',
-        title: 'Revisión Protocolos de Seguridad Mina',
-        date: new Date('2026-02-07'),
-        time: '09:00',
-        location: 'Oficina Terreno - Faena Norte',
-        attendeesCount: 12,
-        topicsCount: 6,
-        agreementsCount: 4,
-        nextStepsCount: 8,
-        status: MeetingStatus.COMPLETED,
-        hasAudio: true,
-        hasTranscript: true,
-        duration: 90,
-    },
-    {
-        id: 'meet-003',
-        tenantId: 'tenant-001',
-        title: 'Comité Paritario - Enero 2026',
-        date: new Date('2026-01-31'),
-        time: '15:00',
-        location: 'Sala Reuniones, Oficina Central',
-        attendeesCount: 6,
-        topicsCount: 3,
-        agreementsCount: 2,
-        nextStepsCount: 4,
-        status: MeetingStatus.COMPLETED,
-        hasAudio: false,
-        hasTranscript: false,
-        duration: 45,
-    },
-    {
-        id: 'meet-004',
-        tenantId: 'tenant-001',
-        title: 'Reunión Quincenal - Próxima',
-        date: new Date('2026-02-28'),
-        time: '10:00',
-        location: 'Sala de Directorio, Piso 5',
-        attendeesCount: 0,
-        topicsCount: 2,
-        agreementsCount: 0,
-        nextStepsCount: 0,
-        status: MeetingStatus.SCHEDULED,
-        hasAudio: false,
-        hasTranscript: false,
-        duration: 60,
-    },
-    // Tenant 2
-    {
-        id: 'meet-005',
-        tenantId: 'tenant-002',
-        title: 'Reunión Semanal Prevención de Riesgos',
-        date: new Date('2026-02-12'),
-        time: '08:30',
-        location: 'Oficina Obra - Concepción Centro',
-        attendeesCount: 15,
-        topicsCount: 5,
-        agreementsCount: 3,
-        nextStepsCount: 6,
-        status: MeetingStatus.COMPLETED,
-        hasAudio: true,
-        hasTranscript: false,
-        duration: 60,
-    },
-    {
-        id: 'meet-006',
-        tenantId: 'tenant-002',
-        title: 'Charla de Seguridad - Trabajo en Altura',
-        date: new Date('2026-02-10'),
-        time: '07:00',
-        location: 'Terreno - Obra Edificio Pacífico',
-        attendeesCount: 22,
-        topicsCount: 3,
-        agreementsCount: 2,
-        nextStepsCount: 3,
-        status: MeetingStatus.COMPLETED,
-        hasAudio: false,
-        hasTranscript: false,
-        duration: 30,
-    },
-    // Tenant 3
-    {
-        id: 'meet-007',
-        tenantId: 'tenant-003',
-        title: 'Revisión Protocolo COVID y Riesgos Biológicos',
-        date: new Date('2026-02-13'),
-        time: '11:00',
-        location: 'Sala Biobío, Los Ángeles',
-        attendeesCount: 5,
-        topicsCount: 3,
-        agreementsCount: 2,
-        nextStepsCount: 4,
-        status: MeetingStatus.COMPLETED,
-        hasAudio: true,
-        hasTranscript: true,
-        duration: 55,
-    },
-];
+const STATUS_FILTER_OPTIONS = [
+    { value: 'all', label: 'Todas' },
+    { value: MeetingStatus.COMPLETED, label: 'Completadas' },
+    { value: MeetingStatus.SCHEDULED, label: 'Programadas' },
+] as const;
+
+type FilterValue = 'all' | MeetingStatus;
+
+const STATUS_COLORS: Record<string, string> = {
+    [MeetingStatus.SCHEDULED]: 'bg-amber-100 text-amber-700',
+    [MeetingStatus.COMPLETED]: 'bg-emerald-100 text-emerald-700',
+    [MeetingStatus.CANCELLED]: 'bg-red-100 text-red-700',
+};
+
+const STATUS_LABELS: Record<string, string> = {
+    [MeetingStatus.SCHEDULED]: 'Programada',
+    [MeetingStatus.COMPLETED]: 'Completada',
+    [MeetingStatus.CANCELLED]: 'Cancelada',
+};
 
 export default function BitacoraPage() {
     const { selectedTenant } = useTenant();
-    const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [filter, setFilter] = useState<'all' | 'scheduled' | 'completed'>('all');
+    const [filter, setFilter] = useState<FilterValue>('all');
     const [searchQuery, setSearchQuery] = useState('');
 
-    useEffect(() => {
-        if (!selectedTenant) return;
-
-        // Load demo data filtered by tenant
-        const tenantMeetings = DEMO_MEETINGS.filter(m => m.tenantId === selectedTenant.id);
-        setMeetings(tenantMeetings);
-        setLoading(false);
-
-        // TODO: Replace with Firestore fetch when ready
-        // fetchFromFirestore(selectedTenant.id);
-    }, [selectedTenant]);
+    // ✅ ME-07: Paginación con startAfter cursor
+    const {
+        meetings,
+        loading,
+        loadingMore,
+        hasMore,
+        error,
+        loadMore,
+        reset,
+    } = usePaginatedMeetings(
+        selectedTenant?.id,
+        10, // page size
+        filter === 'all' ? undefined : filter as MeetingStatus
+    );
 
     if (!selectedTenant) return null;
 
-    const filteredMeetings = meetings.filter(meeting => {
-        const matchesFilter = filter === 'all' || meeting.status === filter;
-        const matchesSearch = searchQuery === '' ||
-            meeting.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            meeting.location.toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesFilter && matchesSearch;
-    });
+    // Filtro de búsqueda local (sobre la página actual — no afecta cursor)
+    const filteredMeetings = searchQuery.trim()
+        ? meetings.filter(m =>
+            m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (m.location ?? '').toLowerCase().includes(searchQuery.toLowerCase())
+        )
+        : meetings;
 
+    // Stats derivadas de los items ya cargados
     const completedCount = meetings.filter(m => m.status === MeetingStatus.COMPLETED).length;
     const scheduledCount = meetings.filter(m => m.status === MeetingStatus.SCHEDULED).length;
-    const withAudioCount = meetings.filter(m => m.hasAudio).length;
+    const withAudioCount = meetings.filter(m => (m as any).hasAudio).length;
     const nextMeeting = meetings
         .filter(m => m.status === MeetingStatus.SCHEDULED && m.date > new Date())
         .sort((a, b) => a.date.getTime() - b.date.getTime())[0];
 
     const stats = [
         {
-            name: 'Total Reuniones',
-            value: meetings.length.toString(),
+            name: 'Cargadas',
+            value: meetings.length.toString() + (hasMore ? '+' : ''),
             icon: Calendar,
             color: 'text-blue-600',
             bg: 'bg-blue-100',
@@ -226,22 +118,6 @@ export default function BitacoraPage() {
             bg: 'bg-orange-100',
         },
     ];
-
-    const getStatusColor = (status: MeetingStatus) => {
-        switch (status) {
-            case MeetingStatus.SCHEDULED: return 'bg-amber-100 text-amber-700';
-            case MeetingStatus.COMPLETED: return 'bg-emerald-100 text-emerald-700';
-            case MeetingStatus.CANCELLED: return 'bg-red-100 text-red-700';
-        }
-    };
-
-    const getStatusLabel = (status: MeetingStatus) => {
-        switch (status) {
-            case MeetingStatus.SCHEDULED: return 'Programada';
-            case MeetingStatus.COMPLETED: return 'Completada';
-            case MeetingStatus.CANCELLED: return 'Cancelada';
-        }
-    };
 
     return (
         <div className="space-y-6">
@@ -304,7 +180,7 @@ export default function BitacoraPage() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                     <input
                         type="text"
-                        placeholder="Buscar reuniones..."
+                        placeholder="Buscar en reuniones cargadas..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl
@@ -312,20 +188,42 @@ export default function BitacoraPage() {
                     />
                 </div>
                 <div className="flex gap-2">
-                    {(['all', 'completed', 'scheduled'] as const).map((f) => (
+                    {STATUS_FILTER_OPTIONS.map((f) => (
                         <button
-                            key={f}
-                            onClick={() => setFilter(f)}
-                            className={`px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${filter === f
+                            key={f.value}
+                            onClick={() => {
+                                setFilter(f.value as FilterValue);
+                                setSearchQuery('');
+                            }}
+                            className={`px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                                filter === f.value
                                     ? 'bg-primary-600 text-white shadow-sm'
                                     : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-                                }`}
+                            }`}
                         >
-                            {f === 'all' ? 'Todas' : f === 'completed' ? 'Completadas' : 'Programadas'}
+                            {f.label}
                         </button>
                     ))}
                 </div>
             </div>
+
+            {/* Error state */}
+            {error && (
+                <div className="bg-red-50 border border-red-200 rounded-2xl p-5 flex items-center gap-4">
+                    <AlertCircle className="w-6 h-6 text-red-500 flex-shrink-0" />
+                    <div className="flex-1">
+                        <p className="text-sm font-medium text-red-700">{error}</p>
+                    </div>
+                    <button
+                        onClick={reset}
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-red-600 
+                                 bg-red-100 rounded-lg hover:bg-red-200 transition-colors"
+                    >
+                        <RefreshCw className="w-4 h-4" />
+                        Reintentar
+                    </button>
+                </div>
+            )}
 
             {/* Meetings List */}
             <div>
@@ -387,21 +285,25 @@ export default function BitacoraPage() {
                                                         weekday: 'short', day: 'numeric', month: 'short'
                                                     })}</span>
                                                 </div>
-                                                <div className="flex items-center gap-1">
-                                                    <Clock className="w-3.5 h-3.5" />
-                                                    <span>{meeting.time} ({meeting.duration} min)</span>
-                                                </div>
-                                                <div className="flex items-center gap-1">
-                                                    <MapPin className="w-3.5 h-3.5" />
-                                                    <span className="truncate max-w-[200px]">{meeting.location}</span>
-                                                </div>
+                                                {(meeting as any).time && (
+                                                    <div className="flex items-center gap-1">
+                                                        <Clock className="w-3.5 h-3.5" />
+                                                        <span>{(meeting as any).time}{(meeting as any).duration ? ` (${(meeting as any).duration} min)` : ''}</span>
+                                                    </div>
+                                                )}
+                                                {(meeting as any).location && (
+                                                    <div className="flex items-center gap-1">
+                                                        <MapPin className="w-3.5 h-3.5" />
+                                                        <span className="truncate max-w-[200px]">{(meeting as any).location}</span>
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
 
                                     <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(meeting.status)}`}>
-                                            {getStatusLabel(meeting.status)}
+                                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${STATUS_COLORS[meeting.status] ?? 'bg-slate-100 text-slate-600'}`}>
+                                            {STATUS_LABELS[meeting.status] ?? meeting.status}
                                         </span>
                                         <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-primary-500 
                                                               group-hover:translate-x-1 transition-all" />
@@ -410,27 +312,67 @@ export default function BitacoraPage() {
 
                                 {/* Meeting Metrics */}
                                 <div className="flex items-center gap-5 text-sm text-slate-500 pl-16">
-                                    <div className="flex items-center gap-1.5">
-                                        <Users className="w-4 h-4" />
-                                        <span>{meeting.attendeesCount} asistentes</span>
-                                    </div>
-                                    <div className="flex items-center gap-1.5">
-                                        <FileText className="w-4 h-4" />
-                                        <span>{meeting.topicsCount} temas</span>
-                                    </div>
-                                    <div className="flex items-center gap-1.5">
-                                        <CheckCircle2 className="w-4 h-4" />
-                                        <span>{meeting.agreementsCount} acuerdos</span>
-                                    </div>
-                                    {meeting.hasAudio && (
+                                    {(meeting as any).attendeesCount !== undefined && (
+                                        <div className="flex items-center gap-1.5">
+                                            <Users className="w-4 h-4" />
+                                            <span>{(meeting as any).attendeesCount} asistentes</span>
+                                        </div>
+                                    )}
+                                    {meeting.topics && (
+                                        <div className="flex items-center gap-1.5">
+                                            <FileText className="w-4 h-4" />
+                                            <span>{meeting.topics.length} temas</span>
+                                        </div>
+                                    )}
+                                    {meeting.agreements && (
+                                        <div className="flex items-center gap-1.5">
+                                            <CheckCircle2 className="w-4 h-4" />
+                                            <span>{meeting.agreements.length} acuerdos</span>
+                                        </div>
+                                    )}
+                                    {(meeting as any).hasAudio && (
                                         <div className="flex items-center gap-1.5 text-purple-600">
                                             <FileAudio className="w-4 h-4" />
-                                            <span>Audio {meeting.hasTranscript ? '+ Transcripción' : ''}</span>
+                                            <span>Audio{(meeting as any).hasTranscript ? ' + Transcripción' : ''}</span>
                                         </div>
                                     )}
                                 </div>
                             </Link>
                         ))}
+
+                        {/* ✅ ME-07: Load More button con cursor startAfter */}
+                        {hasMore && (
+                            <div className="pt-2 flex justify-center">
+                                <button
+                                    onClick={loadMore}
+                                    disabled={loadingMore}
+                                    className="flex items-center gap-2 px-6 py-3 bg-white border border-slate-200 
+                                             rounded-xl text-sm font-medium text-slate-700 
+                                             hover:bg-slate-50 hover:border-slate-300 
+                                             disabled:opacity-60 disabled:cursor-not-allowed
+                                             transition-all shadow-sm"
+                                >
+                                    {loadingMore ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                            Cargando...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Plus className="w-4 h-4" />
+                                            Cargar más reuniones
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        )}
+
+                        {/* Fin de lista */}
+                        {!hasMore && meetings.length >= 10 && (
+                            <p className="text-center text-xs text-slate-400 pt-2">
+                                {meetings.length} reuniones cargadas · Fin de la lista
+                            </p>
+                        )}
                     </div>
                 )}
             </div>

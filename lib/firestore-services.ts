@@ -14,7 +14,8 @@
 import {
     collection, query, where, orderBy, getDocs, getDoc,
     doc, addDoc, updateDoc, deleteDoc, serverTimestamp,
-    Timestamp, limit as firestoreLimit, QueryConstraint,
+    Timestamp, limit as firestoreLimit, startAfter,
+    QueryConstraint, QueryDocumentSnapshot, DocumentData,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type {
@@ -52,6 +53,48 @@ export const MeetingService = {
             createdAt: toDate(d.data().createdAt),
             updatedAt: toDate(d.data().updatedAt),
         } as Meeting));
+    },
+
+    /**
+     * ME-07: Paginated list using startAfter cursor.
+     * @param tenantId  Tenant ID for isolation
+     * @param pageSize  Docs per page (default 10)
+     * @param cursor    Last document from previous page (null for first page)
+     * @param status    Optional status filter
+     * @returns { items, nextCursor, hasMore }
+     */
+    async listPaginated(
+        tenantId: string,
+        pageSize = 10,
+        cursor: QueryDocumentSnapshot<DocumentData> | null = null,
+        status?: MeetingStatus
+    ): Promise<{
+        items: Meeting[];
+        nextCursor: QueryDocumentSnapshot<DocumentData> | null;
+        hasMore: boolean;
+    }> {
+        const constraints: QueryConstraint[] = [orderBy('date', 'desc'), firestoreLimit(pageSize + 1)];
+        if (status) constraints.push(where('status', '==', status));
+        if (cursor) constraints.push(startAfter(cursor));
+
+        const q = tenantQuery('meetings', tenantId, ...constraints);
+        const snapshot = await getDocs(q);
+        const docs = snapshot.docs;
+
+        const hasMore = docs.length > pageSize;
+        const items = docs.slice(0, pageSize).map(d => ({
+            id: d.id,
+            ...d.data(),
+            date: toDate(d.data().date),
+            createdAt: toDate(d.data().createdAt),
+            updatedAt: toDate(d.data().updatedAt),
+        } as Meeting));
+
+        return {
+            items,
+            nextCursor: hasMore ? docs[pageSize - 1] : null,
+            hasMore,
+        };
     },
 
     async get(meetingId: string): Promise<Meeting | null> {
@@ -105,6 +148,39 @@ export const TaskService = {
             createdAt: toDate(d.data().createdAt),
             updatedAt: toDate(d.data().updatedAt),
         } as Task));
+    },
+
+    /**
+     * ME-07: Paginated list for tasks.
+     */
+    async listPaginated(
+        tenantId: string,
+        pageSize = 15,
+        cursor: QueryDocumentSnapshot<DocumentData> | null = null,
+        status?: TaskStatus
+    ): Promise<{
+        items: Task[];
+        nextCursor: QueryDocumentSnapshot<DocumentData> | null;
+        hasMore: boolean;
+    }> {
+        const constraints: QueryConstraint[] = [orderBy('dueDate', 'asc'), firestoreLimit(pageSize + 1)];
+        if (status) constraints.push(where('status', '==', status));
+        if (cursor) constraints.push(startAfter(cursor));
+
+        const q = tenantQuery('tasks', tenantId, ...constraints);
+        const snapshot = await getDocs(q);
+        const docs = snapshot.docs;
+
+        const hasMore = docs.length > pageSize;
+        const items = docs.slice(0, pageSize).map(d => ({
+            id: d.id,
+            ...d.data(),
+            dueDate: toDate(d.data().dueDate),
+            createdAt: toDate(d.data().createdAt),
+            updatedAt: toDate(d.data().updatedAt),
+        } as Task));
+
+        return { items, nextCursor: hasMore ? docs[pageSize - 1] : null, hasMore };
     },
 
     async listByStatus(tenantId: string, status: TaskStatus): Promise<Task[]> {
