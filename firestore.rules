@@ -10,26 +10,53 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // IM-10: Custom Claims — role y tenantId vienen en el JWT (sin read a Firestore)
+    // Se inyectan en /api/auth/session via adminAuth.setCustomUserClaims()
+    // Fallback a getUserData() para sesiones antiguas sin claims
+    function getRole() {
+      return request.auth.token.get('role', null);
+    }
+
+    function getTenantIdClaim() {
+      return request.auth.token.get('tenantId', null);
+    }
+
+    // Mantener getUserData() como fallback para backwards compatibility
     function getUserData() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
     function isSuperAdmin() {
+      let role = getRole();
+      // Custom claim path (O(0) reads)
+      if (role != null) return isAuthenticated() && role == 'super_admin';
+      // Fallback: legacy read (sesiones sin claims)
       return isAuthenticated() && getUserData().role == 'super_admin';
     }
 
     function isAdminClient() {
-      return isAuthenticated() &&
-        getUserData().role in ['super_admin', 'admin_client'];
+      let role = getRole();
+      if (role != null) return isAuthenticated() && role in ['super_admin', 'admin_client'];
+      return isAuthenticated() && getUserData().role in ['super_admin', 'admin_client'];
     }
 
     // ✅ FIX: Validación de tenant — verifica que el usuario pertenece al tenant
     function belongsToTenant(tenantId) {
+      let claimTenantId = getTenantIdClaim();
+      if (claimTenantId != null) return isAuthenticated() && claimTenantId == tenantId;
       return isAuthenticated() && getUserData().tenantId == tenantId;
     }
 
     // ✅ FIX: Admin del tenant — es admin Y pertenece al tenant específico
     function isAdminOfTenant(tenantId) {
+      let role = getRole();
+      let claimTenantId = getTenantIdClaim();
+      if (role != null) {
+        return isAuthenticated() &&
+          role in ['super_admin', 'admin_client'] &&
+          (role == 'super_admin' || claimTenantId == tenantId);
+      }
+      // Fallback
       let userData = getUserData();
       return isAuthenticated() &&
         userData.role in ['super_admin', 'admin_client'] &&
