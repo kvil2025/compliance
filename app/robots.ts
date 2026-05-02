@@ -5,6 +5,9 @@ import { MetadataRoute } from 'next';
  * Public pages indexed, dashboard/API routes blocked.
  */
 export default function robots(): MetadataRoute.Robots {
+    const baseUrl = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://compliance-pro-indol.vercel.app')
+        .replace(/\/$/, '');
+
     return {
         rules: [
             {
@@ -13,6 +16,6 @@ export default function robots(): MetadataRoute.Robots {
                 disallow: ['/dashboard/', '/api/', '/admin/', '/empresas/', '/login', '/auth/'],
             },
         ],
-        sitemap: 'https://compliance-pro.vercel.app/sitemap.xml',
+        sitemap: `${baseUrl}/sitemap.xml`,
     };
 }

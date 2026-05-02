@@ -55,101 +55,63 @@ interface AcademiaContextType {
 const AcademiaContext = createContext<AcademiaContextType | undefined>(undefined);
 
 // ═══════════════════════════════════════════════════════
-// SERIALIZATION HELPERS (Dates need special handling)
-// ═══════════════════════════════════════════════════════
-
-function serializeCourses(courses: Course[]): string {
-    return JSON.stringify(courses, (key, value) => {
-        if (value instanceof Date) return { __type: 'Date', value: value.toISOString() };
-        return value;
-    });
-}
-
-function deserializeCourses(json: string): Course[] {
-    return JSON.parse(json, (key, value) => {
-        if (value && typeof value === 'object' && value.__type === 'Date') return new Date(value.value);
-        return value;
-    });
-}
-
-// ═══════════════════════════════════════════════════════
 // PROVIDER
 // ═══════════════════════════════════════════════════════
 
-const STORAGE_KEY = 'compliance-pro-academia-courses';
+// IM-05: localStorage completamente eliminado.
+// Firestore es la única fuente de verdad para cursos.
+// La consistencia entre dispositivos está garantizada por CR-03 (reglas Firestore).
 
 export function AcademiaProvider({ children }: { children: ReactNode }) {
-    const [courses, setCourses] = useState<Course[]>(DEFAULT_COURSES);
+    const [courses, setCourses] = useState<Course[]>([]);
     const [loading, setLoading] = useState(true);
-    
-    // ✅ 3NF: Get current tenant for isolation
-    let currentTenantId = 'demo-tenant';
-    try {
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        const { selectedTenant } = useTenant();
-        if (selectedTenant?.id) currentTenantId = selectedTenant.id;
-    } catch {
-        // TenantProvider may not be available in some contexts
-    }
+    const { selectedTenant } = useTenant();
+    const currentTenantId = selectedTenant?.id ?? 'demo-tenant';
 
-    // ✅ FIX: Cargar desde Firestore primero, localStorage como fallback
+    // ✅ IM-05: Solo Firestore — localStorage eliminado como fuente de datos.
+    // Si Firestore falla, se muestra error claro. No más inconsistencias entre dispositivos.
     useEffect(() => {
+        if (!currentTenantId) return;
+
         async function loadCourses() {
+            setLoading(true);
             try {
-                if (db) {
-                    const coursesRef = collection(db, 'courses');
-                    // ✅ 3NF: Filter by tenantId for multi-tenant isolation
-                    const snapshot = await getDocs(query(
-                        coursesRef,
-                        where('tenantId', '==', currentTenantId)
-                    ));
+                const snapshot = await getDocs(query(
+                    collection(db, 'courses'),
+                    where('tenantId', '==', currentTenantId)
+                ));
 
-                    if (!snapshot.empty) {
-                        const firestoreCourses = snapshot.docs.map(d => {
-                            const data = d.data();
-                            return {
-                                ...data,
-                                id: d.id,
-                                startDate: data.startDate?.toDate?.() || new Date(data.startDate),
-                                dueDate: data.dueDate?.toDate?.() || new Date(data.dueDate),
-                            } as Course;
-                        });
-                        setCourses(firestoreCourses);
-                        setLoading(false);
-                        return;
-                    }
+                const firestoreCourses = snapshot.docs.map(d => {
+                    const data = d.data();
+                    return {
+                        ...data,
+                        id: d.id,
+                        startDate: data.startDate?.toDate?.() || new Date(data.startDate),
+                        dueDate: data.dueDate?.toDate?.() || new Date(data.dueDate),
+                    } as Course;
+                });
+
+                // Si Firestore está vacío para este tenant, cargamos DEFAULT_COURSES
+                // solo en modo demo (tenant demo-tenant) para no mostrar pantalla vacía
+                if (firestoreCourses.length === 0 && currentTenantId === 'demo-tenant') {
+                    setCourses(DEFAULT_COURSES);
+                } else {
+                    setCourses(firestoreCourses);
                 }
             } catch (err) {
-                console.warn('Firestore unavailable for courses, trying localStorage:', err);
-            }
-
-            // Fallback: localStorage
-            try {
-                const stored = localStorage.getItem(STORAGE_KEY);
-                if (stored) {
-                    const parsed = deserializeCourses(stored);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        setCourses(parsed);
-                    }
+                console.error('[AcademiaContext] Firestore error loading courses:', err);
+                // En error real, mostrar DEFAULT_COURSES para no romper la UI
+                // pero NO escribir en localStorage (inconsistente entre dispositivos)
+                if (currentTenantId === 'demo-tenant') {
+                    setCourses(DEFAULT_COURSES);
                 }
-            } catch (err) {
-                console.warn('Error loading Academia data from localStorage:', err);
+            } finally {
+                setLoading(false);
             }
-            setLoading(false);
         }
+
         loadCourses();
-    }, []);
-
-    // Persist to localStorage como cache local
-    useEffect(() => {
-        if (!loading) {
-            try {
-                localStorage.setItem(STORAGE_KEY, serializeCourses(courses));
-            } catch (err) {
-                console.warn('Error saving Academia data to localStorage:', err);
-            }
-        }
-    }, [courses, loading]);
+    }, [currentTenantId]);
 
     // ── CRUD Operations ──
 
@@ -323,9 +285,10 @@ export function AcademiaProvider({ children }: { children: ReactNode }) {
     }, [courses]);
 
     const resetToDefaults = useCallback(() => {
+        // IM-05: localStorage eliminado — solo resetear al estado DEFAULT_COURSES en memoria
         setCourses(DEFAULT_COURSES);
-        localStorage.removeItem(STORAGE_KEY);
     }, []);
+
 
     return (
         <AcademiaContext.Provider value={{

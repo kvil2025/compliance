@@ -3,9 +3,11 @@ import { MetadataRoute } from 'next';
 /**
  * ME-12: Dynamic sitemap for SEO
  * Only public-facing pages are included.
+ * URL base comes from NEXT_PUBLIC_APP_URL to avoid hardcoding the Vercel domain.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-    const baseUrl = 'https://compliance-pro.vercel.app';
+    const baseUrl = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://compliance-pro-indol.vercel.app')
+        .replace(/\/$/, ''); // Remove trailing slash if any
 
     return [
         {
