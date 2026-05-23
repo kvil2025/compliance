@@ -80,7 +80,7 @@ export default function EditTrainingPage() {
                     setStatus(data.status);
 
                     // Set date and time - Handle both Firestore Timestamp and Date types
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    // eslint-disable-next-line
                     const startDateRaw = data.startDate as any;
                     const startDateTime = startDateRaw?.toDate ? startDateRaw.toDate() : new Date(startDateRaw);
                     setStartDate(startDateTime.toISOString().split('T')[0]);

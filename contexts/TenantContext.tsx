@@ -1,8 +1,10 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import { collection, query, getDocs, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, where, orderBy } from 'firebase/firestore';
+import { collection, query, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, where, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useAuth } from '@/contexts/AuthContext';
+import { UserRole } from '@/types';
 
 // ============================================
 // TYPES
@@ -119,56 +121,104 @@ const DEMO_TENANTS: Tenant[] = [
 const TenantContext = createContext<TenantContextType | undefined>(undefined);
 
 export function TenantProvider({ children }: { children: ReactNode }) {
+    const { demoMode, userProfile } = useAuth();
     const [tenants, setTenants] = useState<Tenant[]>(DEMO_TENANTS);
     const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Recuperar tenant seleccionado del localStorage
+    // Recuperar tenant seleccionado del localStorage y auto-seleccionar si es el único disponible
     useEffect(() => {
         if (typeof window !== 'undefined') {
             const savedTenantId = localStorage.getItem('selectedTenantId');
+            let restored = false;
             if (savedTenantId) {
                 const tenant = tenants.find(t => t.id === savedTenantId);
                 if (tenant) {
                     setSelectedTenant(tenant);
+                    restored = true;
                 }
+            }
+
+            if (!restored && tenants.length === 1) {
+                setSelectedTenant(tenants[0]);
+                localStorage.setItem('selectedTenantId', tenants[0].id);
             }
         }
     }, [tenants]);
 
-    // Cargar tenants de Firestore (con fallback a demo data)
+    // Cargar tenants de Firestore (bypasseando en demoMode)
     const refreshTenants = useCallback(async () => {
         setLoading(true);
         setError(null);
+
+        if (demoMode) {
+            setTenants(DEMO_TENANTS);
+            setLoading(false);
+            return;
+        }
+
+        if (!userProfile) {
+            setTenants([]);
+            setLoading(false);
+            return;
+        }
+
         try {
             if (db) {
-                const tenantsRef = collection(db, 'tenants');
-                const q = query(tenantsRef, orderBy('name'));
-                const snapshot = await getDocs(q);
+                const isSuperAdmin = userProfile.role === UserRole.SUPER_ADMIN;
 
-                if (!snapshot.empty) {
-                    const firestoreTenants = snapshot.docs.map(doc => ({
-                        id: doc.id,
-                        ...doc.data(),
-                        createdAt: doc.data().createdAt?.toDate?.() || new Date(),
-                        updatedAt: doc.data().updatedAt?.toDate?.() || new Date(),
-                    })) as Tenant[];
-                    setTenants(firestoreTenants);
+                if (isSuperAdmin) {
+                    const tenantsRef = collection(db, 'tenants');
+                    const q = query(tenantsRef, orderBy('name'));
+                    const snapshot = await getDocs(q);
+
+                    if (!snapshot.empty) {
+                        const firestoreTenants = snapshot.docs.map(doc => ({
+                            id: doc.id,
+                            ...doc.data(),
+                            createdAt: doc.data().createdAt?.toDate?.() || new Date(),
+                            updatedAt: doc.data().updatedAt?.toDate?.() || new Date(),
+                        })) as Tenant[];
+                        setTenants(firestoreTenants);
+                    } else {
+                        setTenants([]);
+                    }
                 } else {
-                    // Si Firestore está vacío, usar demo data
-                    setTenants(DEMO_TENANTS);
+                    // Si no es super_admin, consultar únicamente su empresa asignada (tenantId)
+                    if (!userProfile.tenantId) {
+                        setTenants([]);
+                        setLoading(false);
+                        return;
+                    }
+                    const tenantDocRef = doc(db, 'tenants', userProfile.tenantId);
+                    const docSnap = await getDoc(tenantDocRef);
+
+                    if (docSnap.exists()) {
+                        const tenantData = {
+                            id: docSnap.id,
+                            ...docSnap.data(),
+                            createdAt: docSnap.data().createdAt?.toDate?.() || new Date(),
+                            updatedAt: docSnap.data().updatedAt?.toDate?.() || new Date(),
+                        } as Tenant;
+                        setTenants([tenantData]);
+                    } else {
+                        setTenants([]);
+                    }
                 }
+            } else {
+                setTenants(DEMO_TENANTS);
             }
-        } catch (err) {
-            console.warn('Using demo tenants (Firestore unavailable):', err);
-            setTenants(DEMO_TENANTS);
+        } catch (err: any) {
+            console.error('Error fetching tenants from Firestore:', err);
+            setError(err.message || 'Error al cargar las empresas');
+            setTenants([]);
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [demoMode, userProfile]);
 
-    // Cargar al inicio
+    // Cargar al inicio y al cambiar el usuario/modo
     useEffect(() => {
         refreshTenants();
     }, [refreshTenants]);
@@ -191,6 +241,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const createTenant = useCallback(async (data: TenantFormData, userId: string): Promise<Tenant> => {
+        setError(null);
         const newTenant: Tenant = {
             ...data,
             id: `tenant-${Date.now()}`,
@@ -203,6 +254,17 @@ export function TenantProvider({ children }: { children: ReactNode }) {
             updatedAt: new Date(),
         };
 
+        if (demoMode) {
+            setTenants(prev => [...prev, newTenant]);
+            return newTenant;
+        }
+
+        if (!userProfile || userProfile.role !== UserRole.SUPER_ADMIN) {
+            const err = new Error('No tienes permisos para crear una empresa. Se requiere rol de Super Administrador.');
+            setError(err.message);
+            throw err;
+        }
+
         try {
             if (db) {
                 await setDoc(doc(db, 'tenants', newTenant.id), {
@@ -211,15 +273,40 @@ export function TenantProvider({ children }: { children: ReactNode }) {
                     updatedAt: serverTimestamp(),
                 });
             }
-        } catch (err) {
-            console.warn('Saving tenant locally (Firestore unavailable):', err);
+        } catch (err: any) {
+            console.error('Error creating tenant in Firestore:', err);
+            setError(err.message || 'Error al crear la empresa');
+            throw err;
         }
 
         setTenants(prev => [...prev, newTenant]);
         return newTenant;
-    }, []);
+    }, [demoMode, userProfile]);
 
     const updateTenant = useCallback(async (tenantId: string, data: Partial<TenantFormData>) => {
+        setError(null);
+        if (demoMode) {
+            setTenants(prev =>
+                prev.map(t =>
+                    t.id === tenantId
+                        ? { ...t, ...data, updatedAt: new Date() }
+                        : t
+                )
+            );
+            if (selectedTenant?.id === tenantId) {
+                setSelectedTenant(prev => prev ? { ...prev, ...data, updatedAt: new Date() } : null);
+            }
+            return;
+        }
+
+        const isSuperAdmin = userProfile?.role === UserRole.SUPER_ADMIN;
+        const isAdminClient = userProfile?.role === UserRole.ADMIN_CLIENT && userProfile?.tenantId === tenantId;
+        if (!userProfile || (!isSuperAdmin && !isAdminClient)) {
+            const err = new Error('No tienes permisos para actualizar esta empresa. Se requiere rol de Administrador o Super Administrador.');
+            setError(err.message);
+            throw err;
+        }
+
         try {
             if (db) {
                 await updateDoc(doc(db, 'tenants', tenantId), {
@@ -227,8 +314,10 @@ export function TenantProvider({ children }: { children: ReactNode }) {
                     updatedAt: serverTimestamp(),
                 });
             }
-        } catch (err) {
-            console.warn('Updating tenant locally:', err);
+        } catch (err: any) {
+            console.error('Error updating tenant in Firestore:', err);
+            setError(err.message || 'Error al actualizar la empresa');
+            throw err;
         }
 
         setTenants(prev =>
@@ -242,23 +331,45 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         if (selectedTenant?.id === tenantId) {
             setSelectedTenant(prev => prev ? { ...prev, ...data, updatedAt: new Date() } : null);
         }
-    }, [selectedTenant]);
+    }, [demoMode, userProfile, selectedTenant]);
 
     const deleteTenant = useCallback(async (tenantId: string) => {
+        setError(null);
+        if (demoMode) {
+            setTenants(prev => prev.filter(t => t.id !== tenantId));
+            if (selectedTenant?.id === tenantId) {
+                setSelectedTenant(null);
+                if (typeof window !== 'undefined') {
+                    localStorage.removeItem('selectedTenantId');
+                }
+            }
+            return;
+        }
+
+        if (!userProfile || userProfile.role !== UserRole.SUPER_ADMIN) {
+            const err = new Error('No tienes permisos para eliminar una empresa. Se requiere rol de Super Administrador.');
+            setError(err.message);
+            throw err;
+        }
+
         try {
             if (db) {
                 await deleteDoc(doc(db, 'tenants', tenantId));
             }
-        } catch (err) {
-            console.warn('Deleting tenant locally:', err);
+        } catch (err: any) {
+            console.error('Error deleting tenant from Firestore:', err);
+            setError(err.message || 'Error al eliminar la empresa');
+            throw err;
         }
 
         setTenants(prev => prev.filter(t => t.id !== tenantId));
         if (selectedTenant?.id === tenantId) {
             setSelectedTenant(null);
-            localStorage.removeItem('selectedTenantId');
+            if (typeof window !== 'undefined') {
+                localStorage.removeItem('selectedTenantId');
+            }
         }
-    }, [selectedTenant]);
+    }, [demoMode, userProfile, selectedTenant]);
 
     return (
         <TenantContext.Provider

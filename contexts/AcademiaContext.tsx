@@ -53,8 +53,10 @@ const AcademiaContext = createContext<AcademiaContextType | undefined>(undefined
 // ═══════════════════════════════════════════════════════
 
 function serializeCourses(courses: Course[]): string {
-    return JSON.stringify(courses, (key, value) => {
-        if (value instanceof Date) return { __type: 'Date', value: value.toISOString() };
+    return JSON.stringify(courses, function(key, value) {
+        if (this && this[key] instanceof Date) {
+            return { __type: 'Date', value: this[key].toISOString() };
+        }
         return value;
     });
 }
@@ -169,18 +171,15 @@ export function AcademiaProvider({ children }: { children: ReactNode }) {
             completed: false,
         };
 
-        let result: CourseModule | null = null;
         setCourses(prev => prev.map(course => {
             if (course.id !== courseId) return course;
-            const updated = {
+            return {
                 ...course,
                 modules: [...course.modules, newModule],
                 totalDuration: course.totalDuration + data.duration,
             };
-            result = newModule;
-            return updated;
         }));
-        return result;
+        return newModule;
     }, []);
 
     const updateModule = useCallback((courseId: string, moduleId: string, data: Partial<ModuleFormData>) => {

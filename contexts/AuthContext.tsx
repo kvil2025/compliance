@@ -14,15 +14,13 @@ import { auth, db } from '@/lib/firebase';
 import { UserProfile, UserRole } from '@/types';
 
 // ═══════════════════════════════════════════════════════════
-// 🔒 EMAILS AUTORIZADOS
-// NOTA DE SEGURIDAD: Mover a variable de entorno server-side
-// cuando se configure Firebase Admin SDK.
-// Formato recomendado en .env: AUTHORIZED_SUPER_ADMINS=email1,email2
+// 🔒 EMAILS AUTORIZADOS (SUPER ADMINS)
+// Carga dinámica de emails de super admins autorizados desde
+// variables de entorno para evitar credenciales hardcodeadas.
 // ═══════════════════════════════════════════════════════════
-const HARDCODED_AUTHORIZED_EMAILS: Record<string, UserRole> = {
-    'cristian.avila@geologgia.cl': UserRole.SUPER_ADMIN,
-    'alejandraoelgueta556@gmail.com': UserRole.SUPER_ADMIN,
-    'cavilacisternas@icloud.com': UserRole.SUPER_ADMIN,
+const getAuthorizedSuperAdmins = (): string[] => {
+    const envAdmins = process.env.NEXT_PUBLIC_AUTHORIZED_SUPER_ADMINS || '';
+    return envAdmins.split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
 };
 
 // 🔐 Schema de validación para leads (parche M-2)
@@ -80,13 +78,14 @@ async function checkEmailAuthorized(email: string): Promise<{ authorized: boolea
             };
         }
     } catch (error) {
-        console.warn('Error checking Firestore authorized_emails, falling back to hardcoded list:', error);
+        console.warn('Error checking Firestore authorized_emails, falling back to environment config:', error);
     }
 
-    if (normalizedEmail in HARDCODED_AUTHORIZED_EMAILS) {
+    const superAdmins = getAuthorizedSuperAdmins();
+    if (superAdmins.includes(normalizedEmail)) {
         return {
             authorized: true,
-            role: HARDCODED_AUTHORIZED_EMAILS[normalizedEmail],
+            role: UserRole.SUPER_ADMIN,
         };
     }
 
@@ -101,7 +100,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [demoMode, setDemoMode] = useState(false);
 
     useEffect(() => {
-        const timeout = setTimeout(() => setLoading(false), 5000);
+        // Aumentado a 15 segundos con logs de advertencia para evitar falsos negativos en conexiones lentas
+        const timeout = setTimeout(() => {
+            console.warn('Auth state listener timeout: Firebase Auth took longer than 15s to respond.');
+            setLoading(false);
+        }, 15000);
         let unsubscribe: () => void;
 
         try {
@@ -120,12 +123,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                             setUser(null);
                             setUserProfile(null);
                             setAuthError('Tu cuenta no está autorizada para acceder a esta aplicación. Contacta al administrador.');
+                            document.cookie = '__session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Strict';
                             setLoading(false);
                             return;
                         }
 
                         setAuthError(null);
                         setUser(firebaseUser);
+
+                        // Sincronizar token de sesión en la cookie cliente
+                        try {
+                            const token = await firebaseUser.getIdToken();
+                            document.cookie = `__session=${token}; path=/; max-age=3600; Secure; SameSite=Strict`;
+                        } catch (cookieErr) {
+                            console.error('Error setting session cookie:', cookieErr);
+                        }
 
                         const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
                         if (userDoc.exists()) {
@@ -164,6 +176,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 } else {
                     setUser(null);
                     setUserProfile(null);
+                    // Limpiar la cookie de sesión de Firebase
+                    document.cookie = '__session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Strict';
                 }
 
                 setLoading(false);
@@ -198,12 +212,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setDemoMode(false);
                 setUser(null);
                 setUserProfile(null);
+                // Limpiar la cookie de sesión demo
+                document.cookie = 'demo_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Strict';
                 return;
             }
             await firebaseSignOut(auth);
             setUser(null);
             setUserProfile(null);
             setAuthError(null);
+            // Limpiar la cookie de sesión de Firebase
+            document.cookie = '__session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Strict';
         } catch (error) {
             console.error('Error signing out:', error);
             throw error;
@@ -231,6 +249,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             createdAt: new Date(),
             updatedAt: new Date(),
         };
+
+        // Guardar la cookie de sesión demo
+        document.cookie = 'demo_session=true; path=/; max-age=3600; Secure; SameSite=Strict';
 
         setDemoMode(true);
         setUser(mockUser);

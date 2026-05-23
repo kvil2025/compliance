@@ -86,6 +86,8 @@ export function AudioRecorder({
     const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
     const recognitionRef = useRef<any>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const isMountedRef = useRef(true);
+    const streamRef = useRef<MediaStream | null>(null);
 
     // Check speech support on mount
     useEffect(() => {
@@ -94,12 +96,19 @@ export function AudioRecorder({
 
     // Clean up on unmount
     useEffect(() => {
+        isMountedRef.current = true;
         return () => {
+            isMountedRef.current = false;
             if (timerRef.current) clearInterval(timerRef.current);
             if (recognitionRef.current) {
                 try {
+                    recognitionRef.current.onend = null; // Break auto-restart loop
                     recognitionRef.current.stop();
                 } catch (e) { }
+            }
+            if (streamRef.current) {
+                streamRef.current.getTracks().forEach(track => track.stop());
+                streamRef.current = null;
             }
             if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
                 mediaRecorderRef.current.stop();
@@ -133,24 +142,27 @@ export function AudioRecorder({
                 }
             }
 
-            if (final) {
-                setTranscript(prev => {
-                    const updated = prev + final;
-                    onTranscriptUpdate(updated);
-                    return updated;
-                });
+            if (isMountedRef.current) {
+                if (final) {
+                    setTranscript(prev => {
+                        const updated = prev + final;
+                        onTranscriptUpdate(updated);
+                        return updated;
+                    });
+                }
+                setInterimTranscript(interim);
             }
-            setInterimTranscript(interim);
         };
 
         recognition.onerror = (event: any) => {
             console.warn('Speech recognition error:', event.error);
-            if (event.error === 'not-allowed') {
+            if (isMountedRef.current && event.error === 'not-allowed') {
                 setError('Permisos de micrófono denegados para transcripción');
             }
         };
 
         recognition.onend = () => {
+            if (!isMountedRef.current) return;
             // Auto-restart if still recording
             if (mediaRecorderRef.current?.state === 'recording') {
                 try {
@@ -165,7 +177,9 @@ export function AudioRecorder({
 
         try {
             recognition.start();
-            setIsTranscribing(true);
+            if (isMountedRef.current) {
+                setIsTranscribing(true);
+            }
         } catch (e) {
             console.warn('Could not start speech recognition:', e);
         }
@@ -183,6 +197,8 @@ export function AudioRecorder({
                     sampleRate: 44100,
                 },
             });
+
+            streamRef.current = stream;
 
             const mediaRecorder = new MediaRecorder(stream, {
                 mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -203,18 +219,23 @@ export function AudioRecorder({
                 const audioUrl = URL.createObjectURL(audioBlob);
                 const fileName = `reunion_${new Date().toISOString().slice(0, 10)}_${Date.now()}.webm`;
 
-                setRecording(prev => ({
-                    ...prev,
-                    isRecording: false,
-                    audioBlob,
-                    audioUrl,
-                    fileName,
-                }));
+                if (isMountedRef.current) {
+                    setRecording(prev => ({
+                        ...prev,
+                        isRecording: false,
+                        audioBlob,
+                        audioUrl,
+                        fileName,
+                    }));
 
-                onAudioCaptured(audioBlob, fileName);
+                    onAudioCaptured(audioBlob, fileName);
+                }
 
                 // Stop all tracks
-                stream.getTracks().forEach(track => track.stop());
+                if (streamRef.current) {
+                    streamRef.current.getTracks().forEach(track => track.stop());
+                    streamRef.current = null;
+                }
             };
 
             mediaRecorder.start(1000); // Collect data every second
@@ -223,31 +244,37 @@ export function AudioRecorder({
             // Start timer
             const startTime = Date.now();
             timerRef.current = setInterval(() => {
-                setRecording(prev => ({
-                    ...prev,
-                    duration: Math.floor((Date.now() - startTime) / 1000),
-                }));
+                if (isMountedRef.current) {
+                    setRecording(prev => ({
+                        ...prev,
+                        duration: Math.floor((Date.now() - startTime) / 1000),
+                    }));
+                }
             }, 1000);
 
-            setRecording(prev => ({
-                ...prev,
-                isRecording: true,
-                isPaused: false,
-                duration: 0,
-                audioBlob: null,
-                audioUrl: null,
-            }));
+            if (isMountedRef.current) {
+                setRecording(prev => ({
+                    ...prev,
+                    isRecording: true,
+                    isPaused: false,
+                    duration: 0,
+                    audioBlob: null,
+                    audioUrl: null,
+                }));
+            }
 
             // Start speech recognition
             startSpeechRecognition();
 
         } catch (err: any) {
-            if (err.name === 'NotAllowedError') {
-                setError('Permiso de micrófono denegado. Habilita el micrófono en la configuración del navegador.');
-            } else if (err.name === 'NotFoundError') {
-                setError('No se encontró micrófono. Conecta un micrófono e intenta de nuevo.');
-            } else {
-                setError('Error al iniciar la grabación: ' + err.message);
+            if (isMountedRef.current) {
+                if (err.name === 'NotAllowedError') {
+                    setError('Permiso de micrófono denegado. Habilita el micrófono en la configuración del navegador.');
+                } else if (err.name === 'NotFoundError') {
+                    setError('No se encontró micrófono. Conecta un micrófono e intenta de nuevo.');
+                } else {
+                    setError('Error al iniciar la grabación: ' + err.message);
+                }
             }
         }
     }, [onAudioCaptured, startSpeechRecognition]);

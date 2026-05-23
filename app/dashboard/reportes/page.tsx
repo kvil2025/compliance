@@ -3,7 +3,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useTenant } from '@/contexts/TenantContext';
 import { DemoDataService } from '@/lib/demo-data';
-import { generateAndDownloadReport, type PDFReportData } from '@/lib/pdf-generator';
+import type { PDFReportData } from '@/lib/pdf-generator';
 import {
     BarChart, Bar, PieChart, Pie, Cell,
     XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -86,16 +86,13 @@ export default function ReportesPage() {
         };
     }, [selectedTenant]);
 
-    if (!selectedTenant || !data) return null;
-
-    const { stats } = data;
-    const complianceScore = selectedTenant.complianceScore ?? 0;
-
-    const toggleSection = (key: string) => {
-        setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }));
-    };
+    const complianceScore = selectedTenant?.complianceScore ?? 0;
 
     const buildPDFData = useCallback((): PDFReportData => {
+        if (!selectedTenant || !data) {
+            throw new Error("No hay datos disponibles para generar el reporte");
+        }
+        const { stats } = data;
         const [year, month] = selectedMonth.split('-');
         const monthNames = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
         const periodStr = reportType === 'annual'
@@ -105,7 +102,7 @@ export default function ReportesPage() {
                 : `${monthNames[Number(month)]} ${year}`;
 
         return {
-            companyName: selectedTenant!.name,
+            companyName: selectedTenant.name,
             companyRut: (selectedTenant as any)?.rut || '76.xxx.xxx-x',
             reportType,
             period: periodStr,
@@ -113,9 +110,9 @@ export default function ReportesPage() {
             sections: expandedSections as PDFReportData['sections'],
             data: {
                 stats,
-                complianceByCategory: data!.complianceByCategory,
-                complianceHistory: data!.complianceHistory,
-                tasks: data!.tasks.map(t => ({
+                complianceByCategory: data.complianceByCategory,
+                complianceHistory: data.complianceHistory,
+                tasks: data.tasks.map(t => ({
                     description: t.description,
                     responsible: t.responsible,
                     dueDate: t.dueDate,
@@ -123,7 +120,7 @@ export default function ReportesPage() {
                     priority: t.priority,
                     category: t.category,
                 })),
-                trainings: data!.trainings.map(t => ({
+                trainings: data.trainings.map(t => ({
                     title: t.title,
                     category: t.category as string,
                     totalParticipants: t.totalParticipants,
@@ -131,14 +128,14 @@ export default function ReportesPage() {
                     dueDate: t.dueDate,
                     status: t.status,
                 })),
-                risks: data!.risks.map(r => ({
+                risks: data.risks.map(r => ({
                     area: r.area,
                     description: r.description,
                     level: r.level,
                     category: r.category as string,
                     daysOpen: r.daysOpen,
                 })),
-                meetings: data!.meetings.map(m => ({
+                meetings: data.meetings.map(m => ({
                     title: m.title,
                     date: m.date,
                     attendeesCount: m.attendeesCount,
@@ -148,7 +145,15 @@ export default function ReportesPage() {
                 })),
             },
         };
-    }, [selectedTenant, selectedMonth, reportType, complianceScore, expandedSections, stats, data]);
+    }, [selectedTenant, selectedMonth, reportType, complianceScore, expandedSections, data]);
+
+    if (!selectedTenant || !data) return null;
+
+    const { stats } = data;
+
+    const toggleSection = (key: string) => {
+        setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }));
+    };
 
     const handleGenerate = async () => {
         setGenerating(true);
@@ -156,6 +161,7 @@ export default function ReportesPage() {
         await new Promise(r => setTimeout(r, 1200));
         try {
             const pdfData = buildPDFData();
+            const { generateAndDownloadReport } = await import('@/lib/pdf-generator');
             generateAndDownloadReport(pdfData);
         } catch (err) {
             console.error('Error generating PDF:', err);
@@ -164,9 +170,10 @@ export default function ReportesPage() {
         setPreviewOpen(true);
     };
 
-    const handleDownloadPDF = () => {
+    const handleDownloadPDF = async () => {
         try {
             const pdfData = buildPDFData();
+            const { generateAndDownloadReport } = await import('@/lib/pdf-generator');
             generateAndDownloadReport(pdfData);
         } catch (err) {
             console.error('Error downloading PDF:', err);
