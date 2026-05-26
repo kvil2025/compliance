@@ -35,9 +35,25 @@ service cloud.firestore {
     match /users/{userId} {
       // Users can read their own profile, super admins can read all
       allow read: if isOwner(userId) || isSuperAdmin();
-      // Users can update their own profile (limited fields), super admin can update all
-      allow create: if isAuthenticated() && isOwner(userId);
-      allow update: if isOwner(userId) || isSuperAdmin();
+      
+      // Prevents self-promoting to super_admin or setting arbitrary tenantId
+      allow create: if isAuthenticated() && isOwner(userId) &&
+        (
+          (exists(/databases/$(database)/documents/authorized_emails/$(request.auth.token.email)) &&
+           request.resource.data.role == get(/databases/$(database)/documents/authorized_emails/$(request.auth.token.email)).data.role &&
+           request.resource.data.tenantId == get(/databases/$(database)/documents/authorized_emails/$(request.auth.token.email)).data.tenantId) ||
+          (!exists(/databases/$(database)/documents/authorized_emails/$(request.auth.token.email)) &&
+           request.resource.data.role == 'user' &&
+           request.resource.data.tenantId == '')
+        );
+
+      // Prevents users from updating their own role or tenantId
+      allow update: if isSuperAdmin() || (
+        isOwner(userId) &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.tenantId == resource.data.tenantId
+      );
+      
       allow delete: if isSuperAdmin();
     }
 
@@ -69,12 +85,13 @@ service cloud.firestore {
     // TRAININGS (academia/capacitaciones)
     // ═══════════════════════════════════════════════════════
     match /trainings/{trainingId} {
-      // Authenticated users can read trainings (filtered by tenant on client)
-      allow read: if isAuthenticated();
-      // Admin client+ can create trainings
-      allow create: if isAdminClient();
-      // Admin client+ can update trainings
-      allow update: if isAdminClient();
+      // Enforce multi-tenant data isolation: user must belong to training's tenant, or be super admin
+      allow read: if isAuthenticated() && (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      // Admin client+ can manage trainings within their own tenant
+      allow create: if isAdminClient() && (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
+      allow update: if isAdminClient() && 
+                    (belongsToTenant(resource.data.tenantId) || isSuperAdmin()) && 
+                    (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
       // Only super admins can delete
       allow delete: if isSuperAdmin();
     }
@@ -83,9 +100,11 @@ service cloud.firestore {
     // ONBOARDING CHECKLISTS
     // ═══════════════════════════════════════════════════════
     match /onboarding_checklists/{checklistId} {
-      allow read: if isAuthenticated();
-      allow create: if isAdminClient();
-      allow update: if isAdminClient();
+      allow read: if isAuthenticated() && (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminClient() && (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
+      allow update: if isAdminClient() && 
+                    (belongsToTenant(resource.data.tenantId) || isSuperAdmin()) && 
+                    (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
       allow delete: if isSuperAdmin();
     }
 
@@ -93,9 +112,11 @@ service cloud.firestore {
     // MEETINGS (bitácora)
     // ═══════════════════════════════════════════════════════
     match /meetings/{meetingId} {
-      allow read: if isAuthenticated();
-      allow create: if isAdminClient();
-      allow update: if isAdminClient();
+      allow read: if isAuthenticated() && (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminClient() && (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
+      allow update: if isAdminClient() && 
+                    (belongsToTenant(resource.data.tenantId) || isSuperAdmin()) && 
+                    (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
       allow delete: if isSuperAdmin();
     }
 
@@ -103,8 +124,8 @@ service cloud.firestore {
     // REPORTS
     // ═══════════════════════════════════════════════════════
     match /reports/{reportId} {
-      allow read: if isAuthenticated();
-      allow create: if isAdminClient();
+      allow read: if isAuthenticated() && (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminClient() && (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
       allow update: if isSuperAdmin();
       allow delete: if isSuperAdmin();
     }
@@ -113,8 +134,8 @@ service cloud.firestore {
     // CERTIFICATES
     // ═══════════════════════════════════════════════════════
     match /certificates/{certId} {
-      allow read: if isAuthenticated();
-      allow create: if isAdminClient();
+      allow read: if isAuthenticated() && (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminClient() && (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
       allow update: if isSuperAdmin();
       allow delete: if isSuperAdmin();
     }
