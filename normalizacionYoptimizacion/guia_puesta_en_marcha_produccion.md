@@ -83,7 +83,158 @@ El módulo de selección y carga de empresas (`TenantContext.tsx`) consulta la c
 3. Configurar el índice:
    * **Colección:** `tenants`
    * **Campo 1:** `name` (Ascendente)
-   * **Alcance:** Colección
+  * **Alcance:** Colección
+
+### C. Reglas de Seguridad de Cloud Firestore (Firestore Rules)
+Para aplicar aislamiento multiempresa en base de datos y evitar inyección de privilegios, acceda a **Build > Firestore Database > Rules** en Firebase Console, reemplace el contenido existente con el siguiente bloque y haga clic en **Publish**:
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin';
+    }
+
+    function isAdminClient() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['super_admin', 'admin_client'];
+    }
+
+    function belongsToTenant(tenantId) {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.tenantId == tenantId;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // USERS COLLECTION
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isSuperAdmin();
+      
+      allow create: if isAuthenticated() && isOwner(userId) &&
+        (
+          (exists(/databases/$(database)/documents/authorized_emails/$(request.auth.token.email)) &&
+           request.resource.data.role == get(/databases/$(database)/documents/authorized_emails/$(request.auth.token.email)).data.role &&
+           request.resource.data.tenantId == get(/databases/$(database)/documents/authorized_emails/$(request.auth.token.email)).data.tenantId) ||
+          (!exists(/databases/$(database)/documents/authorized_emails/$(request.auth.token.email)) &&
+           request.resource.data.role == 'user' &&
+           request.resource.data.tenantId == '')
+        );
+
+      allow update: if isSuperAdmin() || (
+        isOwner(userId) &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.tenantId == resource.data.tenantId
+      );
+      
+      allow delete: if isSuperAdmin();
+    }
+
+    // AUTHORIZED EMAILS
+    match /authorized_emails/{email} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin();
+    }
+
+    // TENANTS (companies/clients)
+    match /tenants/{tenantId} {
+      allow read: if isAuthenticated() && (belongsToTenant(tenantId) || isSuperAdmin());
+      allow create: if isSuperAdmin();
+      allow update: if isAuthenticated() && (belongsToTenant(tenantId) || isSuperAdmin());
+      allow delete: if isSuperAdmin();
+    }
+
+    // TRAININGS (academia/capacitaciones)
+    match /trainings/{trainingId} {
+      allow read: if isAuthenticated() && (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminClient() && (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
+      allow update: if isAdminClient() && 
+                    (belongsToTenant(resource.data.tenantId) || isSuperAdmin()) && 
+                    (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
+      allow delete: if isSuperAdmin();
+    }
+
+    // ONBOARDING CHECKLISTS
+    match /onboarding_checklists/{checklistId} {
+      allow read: if isAuthenticated() && (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminClient() && (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
+      allow update: if isAdminClient() && 
+                    (belongsToTenant(resource.data.tenantId) || isSuperAdmin()) && 
+                    (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
+      allow delete: if isSuperAdmin();
+    }
+
+    // MEETINGS (bitácora)
+    match /meetings/{meetingId} {
+      allow read: if isAuthenticated() && (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminClient() && (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
+      allow update: if isAdminClient() && 
+                    (belongsToTenant(resource.data.tenantId) || isSuperAdmin()) && 
+                    (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
+      allow delete: if isSuperAdmin();
+    }
+
+    // REPORTS
+    match /reports/{reportId} {
+      allow read: if isAuthenticated() && (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminClient() && (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
+      allow update: if isSuperAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    // CERTIFICATES
+    match /certificates/{certId} {
+      allow read: if isAuthenticated() && (belongsToTenant(resource.data.tenantId) || isSuperAdmin());
+      allow create: if isAdminClient() && (belongsToTenant(request.resource.data.tenantId) || isSuperAdmin());
+      allow update: if isSuperAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    // DEMO REQUESTS (public lead capture form)
+    match /demo_requests/{requestId} {
+      allow create: if
+        request.resource.data.keys().hasAll(['name', 'email', 'timestamp']) &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() >= 2 &&
+        request.resource.data.name.size() <= 100 &&
+        request.resource.data.email is string &&
+        request.resource.data.email.size() >= 5 &&
+        request.resource.data.email.size() <= 200 &&
+        (!('company' in request.resource.data) || request.resource.data.company.size() <= 200);
+      allow read, update, delete: if isSuperAdmin();
+    }
+
+    // DENY EVERYTHING ELSE
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+```
+
+### D. Reglas de Seguridad de Firebase Storage (Storage Rules)
+Si utiliza Firebase Storage para almacenar evidencias, archivos o certificados de capacitaciones en producción, acceda a **Build > Storage > Rules** en Firebase Console, reemplace la configuración con este bloque y haga clic en **Publish**:
+
+```javascript
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
+```
 
 ---
 
